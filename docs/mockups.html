@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Turkish trainer — mockups</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#F7F6F3; --surface:#FFFFFF;
+  --line:#E3E1DB; --line-firm:#C9C6BE;
+  --ink:#1C2229; --ink-soft:#5C6670; --ink-faint:#8D949B;
+  --cobalt:#1B4F9C; --cobalt-dim:#E8EEF7;
+  --turquoise:#2E9B96; --turq-dim:#E4F1F0;
+  --bole:#A93B2E; --bole-dim:#F7E9E7;
+  --r-sm:6px; --r-md:10px; --r-lg:16px;
+  --s-1:4px; --s-2:8px; --s-3:12px; --s-4:16px;
+  --s-5:24px; --s-6:32px; --s-7:48px; --s-8:64px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'IBM Plex Sans',system-ui,sans-serif;background:#EDEBE6;color:var(--ink);
+  padding:var(--s-7) var(--s-5) var(--s-8);-webkit-font-smoothing:antialiased}
+.wrap{max-width:1240px;margin:0 auto}
+.page-head{margin-bottom:var(--s-7);max-width:660px}
+.page-head h1{font-size:28px;font-weight:500;letter-spacing:-.02em;margin-bottom:var(--s-2)}
+.page-head p{font-size:15px;color:var(--ink-soft);line-height:1.6}
+.sec{margin-top:var(--s-8)}
+.sec > h2{font-size:13px;font-weight:500;color:var(--ink-soft);
+  padding-bottom:var(--s-3);border-bottom:1px solid var(--line-firm);margin-bottom:var(--s-5)}
+.sec > p.lead{font-size:14px;color:var(--ink-soft);line-height:1.6;max-width:620px;
+  margin:calc(var(--s-5) * -1 + 4px) 0 var(--s-5)}
+.grid{display:flex;flex-wrap:wrap;gap:var(--s-6)}
+.item{width:320px}
+.cap{font-size:13px;font-weight:500;margin-top:var(--s-3)}
+.cap span{display:block;font-weight:400;color:var(--ink-soft);margin-top:2px;line-height:1.5}
+
+.phone{width:320px;height:640px;background:var(--paper);border:1px solid var(--line-firm);
+  border-radius:22px;overflow:hidden;position:relative;display:flex;flex-direction:column}
+.status{height:26px;flex:none;display:flex;align-items:center;justify-content:space-between;
+  padding:0 var(--s-4);font-size:11px;font-weight:500;color:var(--ink-faint)}
+.body{flex:1;display:flex;flex-direction:column;overflow:hidden;position:relative}
+.tabs{flex:none;height:56px;border-top:1px solid var(--line);background:var(--surface);
+  display:flex;align-items:center}
+.tab{flex:1;text-align:center;font-size:11px;font-weight:500;color:var(--ink-faint)}
+.tab.on{color:var(--cobalt)}
+.tab i{display:block;width:16px;height:16px;margin:0 auto 4px;border-radius:3px;
+  border:1.5px solid currentColor;opacity:.8}
+
+.pad{padding:var(--s-5)}
+.h-title{font-size:24px;font-weight:500;letter-spacing:-.01em}
+.btn{display:block;width:100%;padding:var(--s-4);border:none;border-radius:var(--r-md);
+  background:var(--cobalt);color:#fff;font:500 16px 'IBM Plex Sans';cursor:pointer;text-align:center}
+.btn-quiet{background:var(--surface);color:var(--ink);border:1px solid var(--line-firm)}
+.link{display:block;text-align:center;font-size:14px;color:var(--ink-soft);
+  margin-top:var(--s-4);text-decoration:underline;text-underline-offset:3px}
+.badge{display:inline-block;padding:4px 10px;border-radius:var(--r-sm);
+  font-size:11px;font-weight:500;background:var(--cobalt-dim);color:var(--cobalt)}
+.badge.prod{background:var(--turq-dim);color:var(--turquoise)}
+.meta{font-size:13px;font-weight:500;color:var(--ink-faint)}
+
+.leitner{display:flex;gap:4px;justify-content:center}
+.slot{width:28px;height:20px;border:1px solid var(--line-firm);border-radius:var(--r-sm);
+  background:transparent;transition:background .22s ease-out}
+.slot.on{background:var(--cobalt);border-color:var(--cobalt)}
+.slot.back{background:var(--bole);border-color:var(--bole)}
+.leitner-lg .slot{width:36px;height:26px}
+.leitner.mini{gap:2px}
+.leitner.mini .slot{width:9px;height:11px;border-radius:2px}
+.leitner.mini .slot.on{background:var(--turquoise);border-color:var(--turquoise)}
+.leitner.check{padding:4px 6px;border:1px solid var(--line-firm);border-radius:9px;gap:4px}
+.leitner.check .slot{background:var(--turquoise);border-color:var(--turquoise)}
+
+.review{flex:1;display:flex;flex-direction:column;padding:var(--s-5)}
+.review-top{display:flex;justify-content:space-between;align-items:center}
+.review-mid{flex:1;display:flex;flex-direction:column;justify-content:center;gap:var(--s-5)}
+.prompt{font-size:40px;font-weight:500;letter-spacing:-.02em;text-align:center;line-height:1.15}
+.prompt.sm{font-size:32px}
+.field{width:100%;padding:var(--s-4);border:1px solid var(--line-firm);border-radius:var(--r-md);
+  background:var(--surface);font:400 20px 'IBM Plex Sans';color:var(--ink)}
+.field.ghost{color:var(--ink-faint)}
+.caret{border-right:2px solid var(--cobalt);padding-right:1px}
+.answer{text-align:center}
+.answer .lbl{font-size:13px;font-weight:500;color:var(--ink-soft);margin-bottom:var(--s-2)}
+.answer .val{font-size:26px;font-weight:500}
+.diff{font-family:'IBM Plex Mono',monospace;font-size:20px;text-align:center;line-height:1.7}
+.diff .good{background:var(--turq-dim);color:var(--turquoise);border-radius:3px;padding:0 1px}
+.is-correct{background:var(--turq-dim)}
+.is-wrong{background:var(--bole-dim)}
+
+.opts{display:flex;flex-direction:column;gap:var(--s-3)}
+.opt{padding:15px var(--s-4);border:1px solid var(--line-firm);border-radius:var(--r-md);
+  background:var(--surface);font-size:17px;text-align:center;min-height:52px}
+.opt.right{background:var(--turq-dim);border-color:var(--turquoise);color:#1F6B67;font-weight:500}
+.opt.chosen-wrong{background:var(--bole-dim);border-color:var(--bole);color:var(--bole);font-weight:500}
+.opt.faded{opacity:.45}
+
+.mastered{position:absolute;inset:0;background:var(--turq-dim);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--s-3);padding:var(--s-5)}
+.mastered .word{font-size:44px;font-weight:500;letter-spacing:-.02em}
+.mastered .tr{font-size:18px;color:var(--ink-soft)}
+.mastered .tag{margin-top:var(--s-5);font-size:14px;font-weight:500;color:var(--turquoise);letter-spacing:.04em}
+
+.pill{display:inline-block;padding:5px 12px;border-radius:99px;font-size:12px;font-weight:500;
+  background:var(--line);color:var(--ink-soft)}
+
+.row{display:flex;align-items:center;gap:var(--s-3);padding:var(--s-3) 0;border-bottom:1px solid var(--line)}
+.row .tr{font-size:16px;font-weight:500}
+.row .en{font-size:14px;color:var(--ink-soft);margin-top:1px}
+.row .rt{margin-left:auto;display:flex;flex-direction:column;gap:3px;align-items:flex-end}
+.search{width:100%;padding:10px var(--s-3);border:1px solid var(--line-firm);border-radius:var(--r-md);
+  background:var(--surface);font:400 15px 'IBM Plex Sans';color:var(--ink-faint)}
+.chk{width:18px;height:18px;border-radius:50%;background:var(--turquoise);margin-left:auto;position:relative}
+.chk::after{content:"";position:absolute;left:5px;top:4px;width:5px;height:9px;
+  border:solid #fff;border-width:0 2px 2px 0;transform:rotate(42deg)}
+
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:var(--s-3)}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);padding:var(--s-4)}
+.stat .n{font-size:28px;font-weight:500;letter-spacing:-.02em}
+.stat .l{font-size:12px;font-weight:500;color:var(--ink-soft);margin-top:2px}
+.bars{display:flex;align-items:flex-end;gap:5px;height:88px;margin-top:var(--s-3)}
+.bars div{flex:1;background:var(--cobalt-dim);border-radius:3px 3px 0 0}
+
+.lbl{font-size:12px;font-weight:500;color:var(--ink-soft);margin-bottom:6px;display:block}
+.hint{font-size:12px;color:var(--ink-faint);margin-top:6px;line-height:1.5}
+
+.sw{display:flex;flex-wrap:wrap;gap:var(--s-3)}
+.sw div{width:110px}
+.sw i{display:block;height:52px;border-radius:var(--r-sm);border:1px solid rgba(0,0,0,.08)}
+.sw b{display:block;font-size:12px;font-weight:500;margin-top:6px}
+.sw code{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--ink-soft)}
+.type-row{display:flex;align-items:baseline;gap:var(--s-4);padding:var(--s-3) 0;border-bottom:1px solid var(--line)}
+.type-row .k{width:120px;flex:none;font-size:12px;color:var(--ink-faint)}
+.demo{background:var(--paper);border:1px solid var(--line-firm);border-radius:var(--r-lg);
+  padding:var(--s-6);text-align:center}
+@media (prefers-reduced-motion:reduce){.slot{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div class="page-head">
+  <h1>Turkish trainer — mockups</h1>
+  <p>Revised after looking at how Babbel, Duolingo and Anki actually behave.
+     Three exercise types now ramp with level, intervals are longer, and the streak is gone.
+     Static, except the Leitner box demo near the bottom.</p>
+</div>
+
+<!-- TODAY -->
+<div class="sec">
+<h2>Today</h2>
+<div class="grid">
+
+  <div class="item">
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>􀛨</span></div>
+      <div class="body">
+        <div class="pad" style="flex:1;display:flex;flex-direction:column">
+          <div class="h-title">Today</div>
+          <div style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:var(--s-5)">
+            <div style="text-align:center">
+              <div style="font-size:64px;font-weight:500;letter-spacing:-.03em;line-height:1">8</div>
+              <div style="font-size:15px;color:var(--ink-soft);margin-top:var(--s-2)">cards due</div>
+            </div>
+            <div style="text-align:center;font-size:13px;color:var(--ink-faint)">+ 4 new words</div>
+          </div>
+          <button class="btn">Start</button>
+          <a class="link">Practice instead</a>
+        </div>
+        <div class="tabs">
+          <div class="tab on"><i></i>Today</div><div class="tab"><i></i>Words</div><div class="tab"><i></i>Stats</div>
+        </div>
+      </div>
+    </div>
+    <div class="cap">Today — work waiting<span>No streak counter. Practice is a text link, not a second button — a release valve, not a feature.</span></div>
+  </div>
+
+  <div class="item">
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>􀛨</span></div>
+      <div class="body">
+        <div class="pad" style="flex:1;display:flex;flex-direction:column">
+          <div class="h-title">Today</div>
+          <div style="flex:1;display:flex;flex-direction:column;justify-content:center;
+                      align-items:center;gap:var(--s-4);text-align:center">
+            <div class="leitner leitner-lg">
+              <div class="slot on"></div><div class="slot on"></div><div class="slot on"></div>
+              <div class="slot on"></div><div class="slot on"></div>
+            </div>
+            <div style="font-size:20px;font-weight:500;margin-top:var(--s-2)">Nothing due today</div>
+            <div style="font-size:15px;color:var(--ink-soft);line-height:1.5">
+              6 cards due tomorrow.<br>4 new words waiting.
+            </div>
+          </div>
+          <button class="btn btn-quiet">Learn 4 new words</button>
+          <a class="link">Practice instead</a>
+        </div>
+        <div class="tabs">
+          <div class="tab on"><i></i>Today</div><div class="tab"><i></i>Words</div><div class="tab"><i></i>Stats</div>
+        </div>
+      </div>
+    </div>
+    <div class="cap">Today — finished<span>The most frequent screen in a working system. Reads as the day's work being done.</span></div>
+  </div>
+
+  <div class="item">
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>􀛨</span></div>
+      <div class="body">
+        <div class="pad" style="flex:1;display:flex;flex-direction:column">
+          <div class="h-title">Today</div>
+          <div style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:var(--s-5)">
+            <div style="text-align:center">
+              <div style="font-size:64px;font-weight:500;letter-spacing:-.03em;line-height:1">23</div>
+              <div style="font-size:15px;color:var(--ink-soft);margin-top:var(--s-2)">cards due</div>
+            </div>
+            <div style="background:var(--cobalt-dim);border-radius:var(--r-md);padding:var(--s-3) var(--s-4);
+                        font-size:13px;color:#123C79;line-height:1.5;text-align:center">
+              No new words while you catch up.
+            </div>
+          </div>
+          <button class="btn">Start</button>
+          <a class="link">Practice instead</a>
+        </div>
+        <div class="tabs">
+          <div class="tab on"><i></i>Today</div><div class="tab"><i></i>Words</div><div class="tab"><i></i>Stats</div>
+        </div>
+      </div>
+    </div>
+    <div class="cap">Today — backlog<span>Ten or more due blocks new words entirely. One line of code that prevents the spiral that kills most Anki users.</span></div>
+  </div>
+
+</div>
+</div>
+
+<!-- MEET + CHOICE -->
+<div class="sec">
+<h2>Levels 0–2 — meet the word, then multiple choice</h2>
+<p class="lead">The change that makes this pleasant on an iPad. A word seen once is never typed;
+   it is met, then recognised from four options. Typing arrives at level 3, once it's familiar.</p>
+<div class="grid">
+
+  <div class="item">
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>􀛨</span></div>
+      <div class="body">
+        <div class="review">
+          <div class="review-top"><span class="badge">New word</span><span class="meta">2 / 14</span></div>
+          <div class="review-mid">
+            <div>
+              <div class="prompt">yağmur</div>
+              <div style="text-align:center;font-size:20px;color:var(--ink-soft);margin-top:var(--s-2)">rain</div>
+            </div>
+            <div style="text-align:center;font-size:15px;color:var(--ink-faint);line-height:1.5">
+              “Dışarıda yağmur var.”
+            </div>
+            <button class="btn btn-quiet">Got it</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="cap">Meet the word<span>No input, nothing at stake, no Leitner box — an empty one would imply failure. Goes to level 1 due tomorrow on tap.</span></div>
+  </div>
+
+  <div class="item">
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>􀛨</span></div>
+      <div class="body">
+        <div class="review">
+          <div class="review-top"><span class="badge">TR → EN</span><span class="meta">6 / 14</span></div>
+          <div class="review-mid">
+            <div class="prompt sm">yağmur</div>
+            <div class="opts">
+              <div class="opt">snow</div>
+              <div class="opt">rain</div>
+              <div class="opt">wind</div>
+              <div class="opt">cloud</div>
+            </div>
+          </div>
+          <div class="leitner">
+            <div class="slot on"></div><div class="slot"></div><div class="slot"></div>
+            <div class="slot"></div><div class="slot"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="cap">Multiple choice<span>Distractors come from your own words, filtered so a synonym can never appear. Tap answers immediately — no confirm.</span></div>
+  </div>
+
+  <div class="item">
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>􀛨</span></div>
+      <div class="body is-wrong">
+        <div class="review">
+          <div class="review-top"><span class="badge">TR → EN</span><span class="meta">6 / 14</span></div>
+          <div class="review-mid">
+            <div class="prompt sm">yağmur</div>
+            <div class="opts">
+              <div class="opt chosen-wrong">snow</div>
+              <div class="opt right">rain</div>
+              <div class="opt faded">wind</div>
+              <div class="opt faded">cloud</div>
+            </div>
+          </div>
+          <div class="leitner">
+            <div class="slot back"></div><div class="slot"></div><div class="slot"></div>
+            <div class="slot"></div><div class="slot"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="cap">Choice — wrong<span>Mistake and correct answer shown together, side by side. Unchosen options fade rather than move; layout never shifts.</span></div>
+  </div>
+
+</div>
+</div>
+
+<!-- TYPING -->
+<div class="sec">
+<h2>Levels 3–5 — typing</h2>
+<div class="grid">
+
+  <div class="item">
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>􀛨</span></div>
+      <div class="body">
+        <div class="review">
+          <div class="review-top"><span class="badge">TR → EN</span><span class="meta">3 / 14</span></div>
+          <div class="review-mid">
+            <div class="prompt">görmek</div>
+            <div class="field ghost"><span class="caret"></span></div>
+            <button class="btn">Check</button>
+          </div>
+          <div class="leitner">
+            <div class="slot"></div><div class="slot"></div><div class="slot on"></div>
+            <div class="slot"></div><div class="slot"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="cap">Asking<span>Input autofocused, autocorrect off — iOS would otherwise rewrite Turkish into English.</span></div>
+  </div>
+
+  <div class="item">
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>􀛨</span></div>
+      <div class="body is-correct">
+        <div class="review">
+          <div class="review-top"><span class="badge">TR → EN</span><span class="meta">3 / 14</span></div>
+          <div class="review-mid">
+            <div class="prompt">görmek</div>
+            <div class="field">to see</div>
+            <div class="answer"><div class="val" style="color:var(--turquoise)">Correct</div></div>
+          </div>
+          <div class="leitner">
+            <div class="slot"></div><div class="slot"></div><div class="slot"></div>
+            <div class="slot on"></div><div class="slot"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="cap">Correct<span>Fill slides forward, auto-advance after 800ms. No tap — it would double the taps in a session.</span></div>
+  </div>
+
+  <div class="item">
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>􀛨</span></div>
+      <div class="body">
+        <div class="review">
+          <div class="review-top"><span class="badge prod">EN → TR</span><span class="meta">8 / 14</span></div>
+          <div class="review-mid">
+            <div class="prompt sm">I am seeing</div>
+            <div class="field">goruyorum</div>
+            <div class="answer">
+              <div class="lbl">Accepted — the spelling is</div>
+              <div class="diff">g<span class="good">ö</span>r<span class="good">ü</span>yorum</div>
+            </div>
+            <button class="btn btn-quiet">Continue</button>
+          </div>
+          <div class="leitner">
+            <div class="slot"></div><div class="slot"></div><div class="slot"></div>
+            <div class="slot on"></div><div class="slot"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="cap">Accepted with typo<span>Counted correct, held until tapped. Mono so the missing diacritics line up and register.</span></div>
+  </div>
+
+  <div class="item">
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>􀛨</span></div>
+      <div class="body is-wrong">
+        <div class="review">
+          <div class="review-top"><span class="badge prod">EN → TR</span><span class="meta">9 / 14</span></div>
+          <div class="review-mid">
+            <div class="prompt sm">the light</div>
+            <div class="field">isik</div>
+            <div class="answer"><div class="lbl">The answer is</div><div class="val">ışık</div></div>
+            <button class="btn btn-quiet">Continue</button>
+          </div>
+          <div class="leitner">
+            <div class="slot back"></div><div class="slot"></div><div class="slot"></div>
+            <div class="slot"></div><div class="slot"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="cap">Wrong<span>Fall is 320ms against the 220ms advance, so it lands harder. This is the dotless-i case that breaks naive normalisation.</span></div>
+  </div>
+
+</div>
+</div>
+
+<!-- MASTERED + CHECK + PRACTICE -->
+<div class="sec">
+<h2>Mastered, the six-month check, and practice</h2>
+<div class="grid">
+
+  <div class="item">
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>􀛨</span></div>
+      <div class="body">
+        <div class="mastered">
+          <div class="word">görmek</div>
+          <div class="tr">to see</div>
+          <div class="tag">mastered</div>
+        </div>
+      </div>
+    </div>
+    <div class="cap">Mastered — full screen, ~2.5s<span>Now arrives after ~62 days rather than 31. Rare is what makes it land; scale and stillness rather than confetti.</span></div>
+  </div>
+
+  <div class="item">
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>􀛨</span></div>
+      <div class="body">
+        <div class="review">
+          <div class="review-top"><span class="badge prod">EN → TR</span><span class="meta">4 / 11</span></div>
+          <div class="review-mid">
+            <div class="prompt sm">to see</div>
+            <div class="field ghost"><span class="caret"></span></div>
+            <button class="btn">Check</button>
+          </div>
+          <div style="display:flex;justify-content:center">
+            <div class="leitner check">
+              <div class="slot"></div><div class="slot"></div><div class="slot"></div>
+              <div class="slot"></div><div class="slot"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="cap">Six-month check<span>All five filled, outlined as a group. Fail it and the word drops to level 3, not level 1 — it was learned once.</span></div>
+  </div>
+
+  <div class="item">
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>􀛨</span></div>
+      <div class="body">
+        <div class="review">
+          <div class="review-top"><span class="pill">Practice — nothing is scored</span></div>
+          <div class="review-mid">
+            <div class="prompt sm">merdiven</div>
+            <div class="opts">
+              <div class="opt">window</div>
+              <div class="opt">stairs</div>
+              <div class="opt">door</div>
+              <div class="opt">wall</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="cap">Practice mode<span>No Leitner box, because nothing moves. Correct answers don't turn the screen turquoise — nothing was won.</span></div>
+  </div>
+
+  <div class="item">
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>􀛨</span></div>
+      <div class="body">
+        <div class="pad" style="flex:1;display:flex;flex-direction:column">
+          <div class="h-title">Done</div>
+          <div style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:var(--s-4)">
+            <div class="stats">
+              <div class="stat"><div class="n">12<span style="font-size:16px;color:var(--ink-faint)">/14</span></div><div class="l">correct</div></div>
+              <div class="stat"><div class="n">4</div><div class="l">new words met</div></div>
+            </div>
+            <div class="stat" style="background:var(--turq-dim);border-color:var(--turquoise)">
+              <div class="n" style="color:var(--turquoise)">1</div>
+              <div class="l" style="color:var(--turquoise)">mastered — görmek</div>
+            </div>
+          </div>
+          <button class="btn">Done</button>
+        </div>
+      </div>
+    </div>
+    <div class="cap">Session summary<span>Then sync fires silently. No spinner, no confirmation, no XP tally.</span></div>
+  </div>
+
+</div>
+</div>
+
+<!-- WORDS + ADD + STATS -->
+<div class="sec">
+<h2>Words, adding, stats</h2>
+<div class="grid">
+
+  <div class="item">
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>􀛨</span></div>
+      <div class="body">
+        <div class="pad" style="flex:1;overflow:hidden">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:var(--s-4)">
+            <div class="h-title">Words</div>
+            <div style="width:32px;height:32px;border-radius:50%;background:var(--cobalt);color:#fff;
+                        display:flex;align-items:center;justify-content:center;font-size:20px;line-height:1">+</div>
+          </div>
+          <div class="search">Search</div>
+          <div style="margin-top:var(--s-3)">
+            <div class="row"><div><div class="tr">görmek</div><div class="en">to see</div></div>
+              <div class="rt">
+                <div class="leitner mini"><div class="slot on"></div><div class="slot on"></div><div class="slot on"></div><div class="slot on"></div><div class="slot on"></div></div>
+                <div class="leitner mini"><div class="slot on"></div><div class="slot on"></div><div class="slot on"></div><div class="slot"></div><div class="slot"></div></div>
+              </div></div>
+            <div class="row"><div><div class="tr">ışık</div><div class="en">light</div></div>
+              <div class="rt">
+                <div class="leitner mini"><div class="slot on"></div><div class="slot on"></div><div class="slot"></div><div class="slot"></div><div class="slot"></div></div>
+                <div class="leitner mini"><div class="slot on"></div><div class="slot"></div><div class="slot"></div><div class="slot"></div><div class="slot"></div></div>
+              </div></div>
+            <div class="row"><div><div class="tr">merdiven</div><div class="en">stairs</div></div><div class="chk"></div></div>
+            <div class="row"><div><div class="tr">araba</div><div class="en">car, automobile</div></div>
+              <div class="rt">
+                <div class="leitner mini"><div class="slot on"></div><div class="slot on"></div><div class="slot on"></div><div class="slot"></div><div class="slot"></div></div>
+                <div class="leitner mini"><div class="slot on"></div><div class="slot on"></div><div class="slot"></div><div class="slot"></div><div class="slot"></div></div>
+              </div></div>
+            <div class="row"><div><div class="tr">şimdi</div><div class="en">now</div></div><div class="chk"></div></div>
+            <div class="row"><div><div class="tr">yağmur</div><div class="en">rain</div></div>
+              <div class="rt">
+                <div class="leitner mini"><div class="slot on"></div><div class="slot"></div><div class="slot"></div><div class="slot"></div><div class="slot"></div></div>
+                <div class="leitner mini"><div class="slot"></div><div class="slot"></div><div class="slot"></div><div class="slot"></div><div class="slot"></div></div>
+              </div></div>
+          </div>
+        </div>
+        <div class="tabs">
+          <div class="tab"><i></i>Today</div><div class="tab on"><i></i>Words</div><div class="tab"><i></i>Stats</div>
+        </div>
+      </div>
+    </div>
+    <div class="cap">Words<span>Recognition above, production below. Production always trails — that's the gate working, not a bug.</span></div>
+  </div>
+
+  <div class="item">
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>􀛨</span></div>
+      <div class="body">
+        <div class="pad" style="flex:1;display:flex;flex-direction:column;gap:var(--s-4)">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div class="h-title">Add word</div><span class="meta">Cancel</span>
+          </div>
+          <div><span class="lbl">Turkish</span>
+            <div class="field ghost" style="font-size:17px">araba<span class="caret"></span></div></div>
+          <div><span class="lbl">English</span>
+            <div class="field ghost" style="font-size:17px">car|automobile</div>
+            <div class="hint">Separate alternatives with <b>|</b> — any one is accepted. The first is shown as the answer.</div></div>
+          <div><span class="lbl">Example — optional</span>
+            <div class="field ghost" style="font-size:15px">Arabam bozuldu.</div></div>
+          <div><span class="lbl">Tags — optional</span>
+            <div class="field ghost" style="font-size:15px">transport</div></div>
+          <div style="flex:1"></div>
+          <button class="btn">Save and add another</button>
+        </div>
+      </div>
+    </div>
+    <div class="cap">Add word<span>Also the first-launch screen. There is no onboarding — the app opens here with one line of copy.</span></div>
+  </div>
+
+  <div class="item">
+    <div class="phone">
+      <div class="status"><span>9:41</span><span>􀛨</span></div>
+      <div class="body">
+        <div class="pad" style="flex:1">
+          <div class="h-title" style="margin-bottom:var(--s-4)">Stats</div>
+          <div class="stats">
+            <div class="stat" style="background:var(--turq-dim);border-color:var(--turquoise)">
+              <div class="n" style="color:var(--turquoise)">9</div>
+              <div class="l" style="color:var(--turquoise)">mastered in August</div></div>
+            <div class="stat"><div class="n">61</div><div class="l">mastered total</div></div>
+            <div class="stat"><div class="n">248</div><div class="l">words</div></div>
+            <div class="stat"><div class="n">8</div><div class="l">due today</div></div>
+          </div>
+          <div style="margin-top:var(--s-5)">
+            <div class="lbl">Cards at each level</div>
+            <div class="leitner leitner-lg" style="justify-content:space-between;margin-bottom:var(--s-2)">
+              <div class="slot on"></div><div class="slot on"></div><div class="slot on"></div>
+              <div class="slot on"></div><div class="slot on"></div>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--ink-soft)">
+              <span>84</span><span>102</span><span>71</span><span>44</span><span>29</span>
+            </div>
+          </div>
+          <div style="margin-top:var(--s-5)">
+            <div class="lbl">Due over the next 14 days</div>
+            <div class="bars">
+              <div style="height:40%"></div><div style="height:22%"></div><div style="height:68%"></div>
+              <div style="height:34%"></div><div style="height:52%"></div><div style="height:18%"></div>
+              <div style="height:76%"></div><div style="height:44%"></div><div style="height:30%"></div>
+              <div style="height:58%"></div><div style="height:26%"></div><div style="height:48%"></div>
+              <div style="height:36%"></div><div style="height:64%"></div>
+            </div>
+          </div>
+        </div>
+        <div class="tabs">
+          <div class="tab"><i></i>Today</div><div class="tab"><i></i>Words</div><div class="tab on"><i></i>Stats</div>
+        </div>
+      </div>
+    </div>
+    <div class="cap">Stats<span>Mastered this month replaces the streak. It survives a holiday and measures the thing you actually want.</span></div>
+  </div>
+
+</div>
+</div>
+
+<!-- DEMO -->
+<div class="sec">
+<h2>The Leitner box — signature element</h2>
+<div class="demo">
+  <div class="leitner leitner-lg" id="demo" style="margin-bottom:var(--s-3)">
+    <div class="slot on"></div><div class="slot"></div><div class="slot"></div>
+    <div class="slot"></div><div class="slot"></div>
+  </div>
+  <div style="display:flex;justify-content:center;gap:4px;margin-bottom:var(--s-5);
+              font-size:11px;color:var(--ink-faint)">
+    <span style="width:36px">1d</span><span style="width:36px">3d</span><span style="width:36px">7d</span>
+    <span style="width:36px">16d</span><span style="width:36px">35d</span>
+  </div>
+  <div style="display:flex;gap:var(--s-3);justify-content:center">
+    <button class="btn" style="width:auto;padding:10px 20px" onclick="adv()">Correct</button>
+    <button class="btn btn-quiet" style="width:auto;padding:10px 20px" onclick="fall()">Wrong</button>
+  </div>
+  <p id="note" style="font-size:14px;color:var(--ink-soft);margin-top:var(--s-5);max-width:460px;
+            margin-left:auto;margin-right:auto;line-height:1.6">
+    A Leitner box physically has five compartments. Cards move forward as they're learned
+    and fall back to the front when forgotten. Slots 1–2 are multiple choice, 3–5 are typed —
+    but the box never marks that boundary. The ramp should be felt, not announced.
+  </p>
+</div>
+</div>
+
+<!-- TOKENS -->
+<div class="sec">
+<h2>Palette — İznik cobalt and turquoise</h2>
+<div class="sw">
+  <div><i style="background:#F7F6F3"></i><b>paper</b><code>#F7F6F3</code></div>
+  <div><i style="background:#FFFFFF"></i><b>surface</b><code>#FFFFFF</code></div>
+  <div><i style="background:#E3E1DB"></i><b>line</b><code>#E3E1DB</code></div>
+  <div><i style="background:#1C2229"></i><b>ink</b><code>#1C2229</code></div>
+  <div><i style="background:#5C6670"></i><b>ink-soft</b><code>#5C6670</code></div>
+  <div><i style="background:#1B4F9C"></i><b>cobalt</b><code>#1B4F9C</code></div>
+  <div><i style="background:#E8EEF7"></i><b>cobalt-dim</b><code>#E8EEF7</code></div>
+  <div><i style="background:#2E9B96"></i><b>turquoise</b><code>#2E9B96</code></div>
+  <div><i style="background:#E4F1F0"></i><b>turq-dim</b><code>#E4F1F0</code></div>
+  <div><i style="background:#A93B2E"></i><b>bole</b><code>#A93B2E</code></div>
+  <div><i style="background:#F7E9E7"></i><b>bole-dim</b><code>#F7E9E7</code></div>
+</div>
+</div>
+
+<div class="sec">
+<h2>Type — IBM Plex Sans, with Plex Mono for diffs</h2>
+<div style="max-width:640px">
+  <div class="type-row"><span class="k">Prompt · 40/500</span><span style="font-size:40px;font-weight:500;letter-spacing:-.02em">görüyorum ışık</span></div>
+  <div class="type-row"><span class="k">Title · 24/500</span><span style="font-size:24px;font-weight:500">Bugün ne öğrendin</span></div>
+  <div class="type-row"><span class="k">Option · 17/400</span><span style="font-size:17px">şimdi yağmur çok</span></div>
+  <div class="type-row"><span class="k">Body · 16/400</span><span style="font-size:16px">Merdivenden düştüm</span></div>
+  <div class="type-row"><span class="k">Label · 13/500</span><span style="font-size:13px;font-weight:500">8 cards due</span></div>
+  <div class="type-row"><span class="k">Diff · 20 mono</span><span style="font-family:'IBM Plex Mono';font-size:20px">g<span style="background:#E4F1F0;color:#2E9B96">ö</span>r<span style="background:#E4F1F0;color:#2E9B96">ü</span>yorum</span></div>
+  <p style="font-size:14px;color:var(--ink-soft);margin-top:var(--s-4);line-height:1.6">
+    Plex was chosen for diacritic coverage rather than fashion. Check the ğ, ı, ş and ü above
+    at 40px — a display face with thin Latin Extended support will render one of them wrong,
+    and in a language app that's a correctness problem, not a cosmetic one.
+  </p>
+</div>
+</div>
+
+</div>
+<script>
+let lvl = 1;
+const slots = () => document.querySelectorAll('#demo .slot');
+function paint(cls){ slots().forEach((s,i)=>{ s.className = 'slot' + (i === lvl-1 ? ' ' + cls : ''); }); }
+function adv(){ if(lvl < 5) lvl++; paint('on'); }
+function fall(){ lvl = 1; paint('back'); setTimeout(()=>paint('on'), 700); }
+</script>
+</body>
+</html>
