@@ -1,0 +1,24 @@
+:root {
+  --paper:      #F7F6F3;   /* app background — cool off-white, not cream */
+  --surface:    #FFFFFF;   /* cards, inputs */
+  --line:       #E3E1DB;
+  --line-firm:  #C9C6BE;
+
+  --ink:        #1C2229;   /* primary text */
+  --ink-soft:   #5C6670;   /* secondary */
+  --ink-faint:  #8D949B;   /* hints, disabled */
+
+  --cobalt:     #1B4F9C;   /* accent, primary actions, active state */
+  --cobalt-dim: #E8EEF7;   /* accent surface */
+  --turquoise:  #2E9B96;   /* correct, mastered */
+  --turq-dim:   #E4F1F0;
+  --bole:       #A93B2E;   /* wrong */
+  --bole-dim:   #F7E9E7;
+
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 16px;
+
+  --s-1: 4px;  --s-2: 8px;   --s-3: 12px;  --s-4: 16px;
+  --s-5: 24px; --s-6: 32px;  --s-7: 48px;  --s-8: 64px;
+}
