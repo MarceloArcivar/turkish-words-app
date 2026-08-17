@@ -1,0 +1,77 @@
+// Bump CACHE_VERSION on every deploy that changes a cached file. That is
+// what forces stale caches out — see CLAUDE.md non-negotiable 3.
+const CACHE_VERSION = 'v1';
+const CACHE_NAME = `vocab-${CACHE_VERSION}`;
+
+const APP_SHELL = [
+  './index.html',
+  './manifest.json',
+  './css/tokens.css',
+  './css/app.css',
+  './js/app.js',
+  './js/db.js',
+  './js/scheduler.js',
+  './js/matcher.js',
+  './js/ui/format.js',
+  './js/ui/today.js',
+  './js/ui/words.js',
+  './js/ui/review.js',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './icons/apple-touch-icon.png',
+  './icons/favicon-32.png'
+];
+
+self.addEventListener('install', event => {
+  event.waitUntil(
+    caches
+      .open(CACHE_NAME)
+      .then(cache => cache.addAll(APP_SHELL))
+      .then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener('activate', event => {
+  event.waitUntil(
+    caches
+      .keys()
+      .then(keys => Promise.all(keys.filter(key => key.startsWith('vocab-') && key !== CACHE_NAME).map(key => caches.delete(key))))
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', event => {
+  const { request } = event;
+  if (request.method !== 'GET') return;
+
+  // Navigations always resolve to the cached app shell, so a deep link
+  // still opens offline even though only index.html was ever cached.
+  if (request.mode === 'navigate') {
+    event.respondWith(caches.match('./index.html').then(cached => cached || fetch(request)));
+    return;
+  }
+
+  const url = new URL(request.url);
+
+  if (url.origin === self.location.origin) {
+    // App shell: cache-first, no network wait — matches the "no spinner"
+    // rule in CLAUDE.md.
+    event.respondWith(caches.match(request).then(cached => cached || fetch(request)));
+    return;
+  }
+
+  // Cross-origin CDN assets (Dexie from esm.sh, IBM Plex from Google
+  // Fonts). Phase 1's offline requirement doesn't stop at same-origin
+  // files — Dexie is a hard dependency loaded at runtime, so it has to be
+  // cached too or the app breaks offline after its first load. Network
+  // first to pick up updates when online, falling back to cache offline.
+  event.respondWith(
+    fetch(request)
+      .then(response => {
+        const copy = response.clone();
+        caches.open(CACHE_NAME).then(cache => cache.put(request, copy));
+        return response;
+      })
+      .catch(() => caches.match(request))
+  );
+});
