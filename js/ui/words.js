@@ -14,7 +14,7 @@ import {
   deleteAllData
 } from '../db.js';
 import { normalise } from '../matcher.js';
-import { LEVEL_MASTERED } from '../scheduler.js';
+import { LEVEL_NEW, LEVEL_MASTERED, LEVEL_RETIRED } from '../scheduler.js';
 import { firstAlt, escapeHtml } from './format.js';
 import { wordsToCsv, csvToRows, parseImportRow } from '../backup.js';
 
@@ -33,37 +33,48 @@ function miniLevelHtml(card) {
 export async function renderAddEdit(root) {
   root.innerHTML = `
     <div class="screen">
-      <h1 class="screen-title">Add word</h1>
-      <p id="dup-warning" class="warning" hidden></p>
-      <form id="word-form" class="word-form" novalidate>
-        <label class="field">
-          <span class="field-label">Turkish</span>
-          <input id="f-tr" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" required>
-          <span class="field-hint">Separate accepted alternatives with | — the first is canonical</span>
-        </label>
-        <label class="field">
-          <span class="field-label">English</span>
-          <input id="f-en" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" required>
-          <span class="field-hint">Separate accepted alternatives with | — the first is canonical</span>
-        </label>
-        <label class="field">
-          <span class="field-label">Example (optional)</span>
-          <input id="f-example" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
-        </label>
-        <label class="field">
-          <span class="field-label">Tags (optional)</span>
-          <input id="f-tags" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
-          <span class="field-hint">Comma-separated</span>
-        </label>
-        <div class="form-actions">
-          <button type="submit" class="btn-primary" id="f-save">Save</button>
-          <button type="button" class="btn-quiet" id="f-cancel" hidden>Cancel edit</button>
-        </div>
-      </form>
+      <h1 class="screen-title">Words</h1>
 
-      <h2 class="screen-title-sm">Words</h2>
-      <input id="word-search" class="search-input" type="search" placeholder="Search words" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
-      <ul id="word-list" class="word-list"></ul>
+      <details id="add-edit-details" class="disclosure">
+        <summary id="add-edit-summary" class="disclosure-summary">Add word</summary>
+        <div class="disclosure-body">
+          <p id="dup-warning" class="warning" hidden></p>
+          <form id="word-form" class="word-form" novalidate>
+            <label class="field">
+              <span class="field-label">Turkish</span>
+              <input id="f-tr" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" required>
+              <span class="field-hint">Separate accepted alternatives with | — the first is canonical</span>
+            </label>
+            <label class="field">
+              <span class="field-label">English</span>
+              <input id="f-en" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" required>
+              <span class="field-hint">Separate accepted alternatives with | — the first is canonical</span>
+            </label>
+            <label class="field">
+              <span class="field-label">Example (optional)</span>
+              <input id="f-example" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+            </label>
+            <label class="field">
+              <span class="field-label">Tags (optional)</span>
+              <input id="f-tags" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+              <span class="field-hint">Comma-separated</span>
+            </label>
+            <div class="form-actions">
+              <button type="submit" class="btn-primary" id="f-save">Save</button>
+              <button type="button" class="btn-quiet" id="f-cancel" hidden>Cancel edit</button>
+            </div>
+          </form>
+        </div>
+      </details>
+
+      <details id="words-list-details" class="disclosure">
+        <summary id="words-list-summary" class="disclosure-summary">Your words</summary>
+        <div class="disclosure-body">
+          <input id="word-search" class="search-input" type="search" placeholder="Search words" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+          <div id="level-tabs" class="level-tabs"></div>
+          <ul id="word-list" class="word-list"></ul>
+        </div>
+      </details>
 
       <h2 class="screen-title-sm">Backup</h2>
       <div class="backup-panel">
@@ -96,19 +107,39 @@ export async function renderAddEdit(root) {
   const dupWarning = root.querySelector('#dup-warning');
   const cancelBtn = root.querySelector('#f-cancel');
   const saveBtn = root.querySelector('#f-save');
-  const titleEl = root.querySelector('.screen-title');
+  const addEditDetails = root.querySelector('#add-edit-details');
+  const addEditSummary = root.querySelector('#add-edit-summary');
+  const wordsListDetails = root.querySelector('#words-list-details');
+  const wordsListSummary = root.querySelector('#words-list-summary');
   const list = root.querySelector('#word-list');
   const searchInput = root.querySelector('#word-search');
+  const levelTabs = root.querySelector('#level-tabs');
 
   let allWords = [];
   let cardsByWord = new Map();
+  let activeLevel = null; // null = "All"; otherwise a Leitner level 0-7
+
+  // The tab a word belongs to is its tr_to_en card's level — recognition
+  // always leads production (canIntroduce, scheduling-engine.md §7), so
+  // that's the direction that matches "how far along is this word" here.
+  function wordLevel(word) {
+    const card = (cardsByWord.get(word.id) || {}).tr_to_en;
+    return card ? card.level : LEVEL_NEW;
+  }
+
+  function levelTabLabel(level) {
+    if (level === LEVEL_NEW) return 'New';
+    if (level === LEVEL_MASTERED) return 'Mastered';
+    if (level === LEVEL_RETIRED) return 'Retired';
+    return String(level);
+  }
 
   function resetForm() {
     editingId = null;
     form.reset();
     dupWarning.hidden = true;
     cancelBtn.hidden = true;
-    titleEl.textContent = 'Add word';
+    addEditSummary.textContent = 'Add word';
     saveBtn.textContent = 'Save';
   }
 
@@ -119,9 +150,35 @@ export async function renderAddEdit(root) {
     return normalise(word.tr).includes(query) || normalise(word.en).includes(query);
   }
 
+  function renderLevelTabs() {
+    const counts = { all: allWords.length };
+    for (let l = LEVEL_NEW; l <= LEVEL_RETIRED; l++) counts[l] = 0;
+    allWords.forEach(w => {
+      counts[wordLevel(w)]++;
+    });
+
+    const tabs = [null, LEVEL_NEW, 1, 2, 3, 4, 5, LEVEL_MASTERED, LEVEL_RETIRED];
+    levelTabs.innerHTML = tabs
+      .map(level => {
+        const count = level === null ? counts.all : counts[level];
+        const label = level === null ? 'All' : levelTabLabel(level);
+        const active = activeLevel === level;
+        return `<button type="button" class="level-tab${active ? ' level-tab-active' : ''}" data-level="${level === null ? '' : level}">${label} (${count})</button>`;
+      })
+      .join('');
+  }
+
+  levelTabs.addEventListener('click', e => {
+    const btn = e.target.closest('button[data-level]');
+    if (!btn) return;
+    activeLevel = btn.dataset.level === '' ? null : Number(btn.dataset.level);
+    renderLevelTabs();
+    renderList();
+  });
+
   function renderList() {
     const query = normalise(searchInput.value);
-    const filtered = allWords.filter(w => matchesQuery(w, query));
+    const filtered = allWords.filter(w => matchesQuery(w, query) && (activeLevel === null || wordLevel(w) === activeLevel));
 
     list.innerHTML =
       filtered
@@ -143,7 +200,7 @@ export async function renderAddEdit(root) {
           </div>
         </li>`;
         })
-        .join('') || `<li class="word-list-empty">${query ? 'No matches.' : 'No words yet.'}</li>`;
+        .join('') || `<li class="word-list-empty">${query || activeLevel !== null ? 'No matches.' : 'No words yet.'}</li>`;
   }
 
   async function loadWords() {
@@ -154,6 +211,11 @@ export async function renderAddEdit(root) {
       if (!cardsByWord.has(c.word_id)) cardsByWord.set(c.word_id, {});
       cardsByWord.get(c.word_id)[c.direction] = c;
     });
+    wordsListSummary.textContent = `Your words (${allWords.length})`;
+    // Nothing to browse yet — open the form instead of an empty accordion,
+    // matching the no-onboarding intent in BUILD-SPEC.md §8.
+    if (allWords.length === 0) addEditDetails.open = true;
+    renderLevelTabs();
     renderList();
   }
 
@@ -172,10 +234,12 @@ export async function renderAddEdit(root) {
       enInput.value = word.en;
       exampleInput.value = word.example || '';
       tagsInput.value = word.tags || '';
-      titleEl.textContent = 'Edit word';
+      addEditSummary.textContent = 'Edit word';
       saveBtn.textContent = 'Save changes';
       cancelBtn.hidden = false;
       dupWarning.hidden = true;
+      addEditDetails.open = true;
+      addEditDetails.scrollIntoView({ block: 'start', behavior: 'smooth' });
       trInput.focus();
       return;
     }
@@ -283,6 +347,7 @@ export async function renderAddEdit(root) {
 
     await deleteAllData();
     resetForm();
+    activeLevel = null;
     await loadWords();
     await refreshBackupHint();
   });

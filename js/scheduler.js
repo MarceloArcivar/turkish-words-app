@@ -29,8 +29,13 @@ export const FAILURE_MODE = 'reset'; // or 'demote_one'
 
 export const DEFAULTS = {
   reviewTarget: 10,
-  maxNewPerDay: 4,
-  maxEntries: 18
+  // Daily ceiling on new introductions, spread across sessions by
+  // maxNewPerSession rather than delivered all at once.
+  maxNewPerDay: 100,
+  maxNewPerSession: 10,
+  // reviewTarget + maxNewPerSession (introduce) + maxNewPerSession
+  // (reinforcement) — enough room for a full batch of each in one session.
+  maxEntries: 30
 };
 
 export function todayString(date = new Date()) {
@@ -183,7 +188,7 @@ function findSibling(card, cards) {
 }
 
 export function buildSession(cards, words, today, meta, opts = {}) {
-  const { reviewTarget, maxNewPerDay, maxEntries } = { ...DEFAULTS, ...opts };
+  const { reviewTarget, maxNewPerDay, maxNewPerSession, maxEntries } = { ...DEFAULTS, ...opts };
 
   const dueCards = cards.filter(
     c => !c.deleted && c.level >= 1 && c.level <= 6 && c.due_at !== null && c.due_at <= today
@@ -202,12 +207,15 @@ export function buildSession(cards, words, today, meta, opts = {}) {
 
   if (dueSorted.length < reviewTarget) {
     const allowanceLeft = Math.max(0, maxNewPerDay - alreadyIntroducedToday(meta, today));
+    // The daily allowance can be large (DEFAULTS.maxNewPerDay); this is what
+    // spreads it across several sessions instead of dumping it all into one.
+    const sessionCap = Math.min(allowanceLeft, maxNewPerSession);
 
     const eligible = cards.filter(
       c => !c.deleted && c.level === LEVEL_NEW && canIntroduce(c, findSibling(c, cards))
     );
 
-    const chosen = eligible.slice(0, allowanceLeft);
+    const chosen = eligible.slice(0, sessionCap);
 
     introEntries = chosen.map(card => ({ card, mode: 'introduce', scheduled: true }));
     reinforcementEntries = chosen.map(card => ({ card, mode: 'choice', scheduled: false }));

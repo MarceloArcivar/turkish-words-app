@@ -188,11 +188,22 @@ with
 
 ```js
 const DEFAULTS = {
-  reviewTarget:  10,
-  maxNewPerDay:   4,
-  maxEntries:    18
+  reviewTarget:      10,
+  maxNewPerDay:      100,
+  maxNewPerSession:  10,
+  maxEntries:        30
 };
 ```
+
+`maxNewPerDay` is the ceiling for the whole calendar day, tracked in `meta`
+exactly as before. `maxNewPerSession` is new: it caps how many of that
+allowance a single `buildSession` call can draw at once, so a large daily
+allowance is delivered in batches across several sessions rather than dumped
+into one — run the session flow again and the next batch is waiting, until
+the day's allowance is spent. `maxEntries` sized itself to fit
+`reviewTarget + maxNewPerSession + maxNewPerSession` (review, introduce,
+reinforcement) so a full batch of each fits in one session without truncating
+the reinforcement entries — see the maxEntries note in Step 5.
 
 **Step 1 — due cards.** Filter to `deleted === false`, `level` 1 to 6,
 `due_at <= today`. Note `<=`, not `===`: cards missed on holiday must still
@@ -216,16 +227,23 @@ waiting, adding new words compounds tomorrow's backlog. Catching up beats
 growing. It is the most common way people abandon a spaced repetition system,
 and one line prevents it.
 
-Otherwise take up to `maxNewPerDay` level-0 cards, subject to §7, counted
-across the whole calendar day via `meta` — not per session. Each new word
-produces **two** entries:
+Otherwise take up to `min(maxNewPerSession, allowance left today)` level-0
+cards, subject to §7. The daily allowance itself (`maxNewPerDay`) is counted
+across the whole calendar day via `meta` — not per session — so running the
+session flow again later the same day picks up the next batch rather than
+re-offering the same words or ignoring the cap. Each new word produces
+**two** entries:
 
 ```js
 { card, mode: 'introduce', scheduled: true  }
 { card, mode: 'choice',    scheduled: false }   // reinforcement
 ```
 
-**Step 5 — cap** the total at `maxEntries`.
+**Step 5 — cap** the total at `maxEntries`. Sized to fit one full batch
+(`reviewTarget` reviews + `maxNewPerSession` introductions + the same number
+of reinforcements) without truncating anything — a smaller `maxEntries`
+relative to `maxNewPerSession` would silently drop reinforcement entries off
+the end of the combined list before they ever get shuffled in.
 
 **Step 6 — stop.** If the queue is still short, the session is short. **Never
 pad with cards that are not due.** A four-card session ending in a genuine
@@ -323,6 +341,12 @@ list recalculates on `visibilitychange`, not on a timer.
 - A card due tomorrow does not.
 - **With 10 or more cards due, zero new words are introduced.**
 - With 2 due, new words appear, capped at `maxNewPerDay` across sessions.
+- A single session never introduces more than `maxNewPerSession`, even with
+  a much larger daily allowance left.
+- A session is capped by whatever remains of the daily allowance, even when
+  that's smaller than `maxNewPerSession`.
+- Running several sessions in one day works through the full daily
+  allowance in `maxNewPerSession`-sized batches.
 - Each new word produces exactly two entries, one scheduled, one not.
 - An `en_to_tr` card whose sibling is level 1 is never introduced.
 - `modeFor` returns `choice` at level 2 and `type` at level 3.

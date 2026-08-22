@@ -109,6 +109,29 @@ body {
   margin: var(--s-7) 0 var(--s-3);
 }
 
+.disclosure {
+  border-top: 1px solid var(--line);
+  padding: var(--s-3) 0;
+}
+
+.disclosure-summary {
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--ink);
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+
+.disclosure-summary::marker {
+  color: var(--ink-faint);
+}
+
+.disclosure-body {
+  padding-top: var(--s-4);
+}
+
 .warning {
   background: var(--cobalt-dim);
   color: var(--cobalt);
@@ -219,6 +242,36 @@ body {
 .search-input:focus {
   outline: 2px solid var(--cobalt);
   outline-offset: 1px;
+}
+
+.level-tabs {
+  display: flex;
+  gap: var(--s-2);
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: var(--s-1);
+  margin-bottom: var(--s-2);
+}
+
+.level-tab {
+  flex-shrink: 0;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-soft);
+  background: var(--surface);
+  border: 1px solid var(--line-firm);
+  border-radius: 999px;
+  padding: var(--s-2) var(--s-3);
+  min-height: 32px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.level-tab-active {
+  color: var(--surface);
+  background: var(--cobalt);
+  border-color: var(--cobalt);
 }
 
 .word-list {

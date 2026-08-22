@@ -198,6 +198,42 @@ test('with 2 due, new words appear, capped at maxNewPerDay', () => {
   assert.ok(introduced.length > 0);
 });
 
+test('a single session introduces at most maxNewPerSession new words even with a much larger daily allowance left', () => {
+  const newCards = Array.from({ length: 40 }, (_, i) =>
+    card({ id: `new${i}`, word_id: `wn${i}`, direction: 'tr_to_en', level: 0, due_at: null })
+  );
+  const entries = buildSession(newCards, [], '2026-01-01', {});
+  const introduced = entries.filter(e => e.mode === 'introduce');
+  assert.equal(introduced.length, DEFAULTS.maxNewPerSession);
+});
+
+test('a session is capped by whatever is left of the daily allowance, even if smaller than maxNewPerSession', () => {
+  const newCards = Array.from({ length: 40 }, (_, i) =>
+    card({ id: `new${i}`, word_id: `wn${i}`, direction: 'tr_to_en', level: 0, due_at: null })
+  );
+  const meta = { new_introduced_today: `2026-01-01:${DEFAULTS.maxNewPerDay - 3}` };
+  const entries = buildSession(newCards, [], '2026-01-01', meta);
+  const introduced = entries.filter(e => e.mode === 'introduce');
+  assert.equal(introduced.length, 3);
+});
+
+test('running several sessions in one day can work through the full daily allowance, 10 at a time', () => {
+  const newCards = Array.from({ length: 25 }, (_, i) =>
+    card({ id: `new${i}`, word_id: `wn${i}`, direction: 'tr_to_en', level: 0, due_at: null })
+  );
+  let introducedToday = 0;
+  const sessionSizes = [];
+  for (let session = 0; session < 5; session++) {
+    const meta = { new_introduced_today: `2026-01-01:${introducedToday}` };
+    const remaining = newCards.filter((_, i) => i >= introducedToday);
+    const entries = buildSession(remaining, [], '2026-01-01', meta);
+    const introduced = entries.filter(e => e.mode === 'introduce');
+    sessionSizes.push(introduced.length);
+    introducedToday += introduced.length;
+  }
+  assert.deepEqual(sessionSizes, [10, 10, 5, 0, 0]);
+});
+
 test('each new word produces exactly two entries, one scheduled one not', () => {
   const newCard = card({ id: 'new1', word_id: 'wnew', direction: 'tr_to_en', level: 0, due_at: null });
   const entries = buildSession([newCard], [], '2026-01-01', {});
