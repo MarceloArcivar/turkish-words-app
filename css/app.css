@@ -110,26 +110,52 @@ body {
 }
 
 .disclosure {
-  border-top: 1px solid var(--line);
-  padding: var(--s-3) 0;
-}
-
-.disclosure-summary {
-  font-size: 16px;
-  font-weight: 500;
-  color: var(--ink);
-  cursor: pointer;
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-}
-
-.disclosure-summary::marker {
-  color: var(--ink-faint);
+  margin-bottom: var(--s-3);
 }
 
 .disclosure-body {
-  padding-top: var(--s-4);
+  padding: var(--s-4) var(--s-1) 0;
+}
+
+/* Shared "this is a tappable action" look: a bordered row with a trailing
+   arrow, used for <summary> disclosure triggers and for buttons/labels
+   that trigger a file picker or a download rather than expanding — same
+   visual language either way, so the whole screen reads as one set of
+   actions rather than plain text next to buttons that look different. */
+.action-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  width: 100%;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--ink);
+  text-align: left;
+  background: var(--surface);
+  border: 1px solid var(--line-firm);
+  border-radius: var(--r-md);
+  padding: var(--s-4);
+  min-height: 52px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.action-row::-webkit-details-marker {
+  display: none;
+}
+
+.action-row-arrow::after {
+  content: '\203A';
+  font-size: 22px;
+  line-height: 1;
+  color: var(--ink-faint);
+  flex-shrink: 0;
+}
+
+.disclosure[open] > .action-row-arrow::after {
+  transform: rotate(90deg);
 }
 
 .warning {
@@ -373,15 +399,7 @@ body {
   align-items: flex-start;
 }
 
-.btn-bordered {
-  border: 1px solid var(--line-firm);
-  border-radius: var(--r-md);
-  padding: var(--s-3) var(--s-4);
-}
-
 .backup-file-label {
-  display: inline-flex;
-  align-items: center;
   position: relative;
 }
 

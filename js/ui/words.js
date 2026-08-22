@@ -36,7 +36,7 @@ export async function renderAddEdit(root) {
       <h1 class="screen-title">Words</h1>
 
       <details id="add-edit-details" class="disclosure">
-        <summary id="add-edit-summary" class="disclosure-summary">Add word</summary>
+        <summary id="add-edit-summary" class="action-row action-row-arrow">Add a new word</summary>
         <div class="disclosure-body">
           <p id="dup-warning" class="warning" hidden></p>
           <form id="word-form" class="word-form" novalidate>
@@ -68,7 +68,7 @@ export async function renderAddEdit(root) {
       </details>
 
       <details id="words-list-details" class="disclosure">
-        <summary id="words-list-summary" class="disclosure-summary">Your words</summary>
+        <summary id="words-list-summary" class="action-row action-row-arrow">See your words &amp; levels</summary>
         <div class="disclosure-body">
           <input id="word-search" class="search-input" type="search" placeholder="Search words" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
           <div id="level-tabs" class="level-tabs"></div>
@@ -78,8 +78,8 @@ export async function renderAddEdit(root) {
 
       <h2 class="screen-title-sm">Backup</h2>
       <div class="backup-panel">
-        <button type="button" class="btn-quiet btn-bordered" id="backup-export">Download backup (.csv)</button>
-        <label class="btn-quiet btn-bordered backup-file-label">
+        <button type="button" class="action-row action-row-arrow" id="backup-export">Download backup (.csv)</button>
+        <label class="action-row action-row-arrow backup-file-label">
           Import from CSV
           <input type="file" id="backup-file" accept=".csv,text/csv" class="file-input-visually-hidden">
         </label>
@@ -139,7 +139,7 @@ export async function renderAddEdit(root) {
     form.reset();
     dupWarning.hidden = true;
     cancelBtn.hidden = true;
-    addEditSummary.textContent = 'Add word';
+    addEditSummary.textContent = 'Add a new word';
     saveBtn.textContent = 'Save';
   }
 
@@ -211,7 +211,7 @@ export async function renderAddEdit(root) {
       if (!cardsByWord.has(c.word_id)) cardsByWord.set(c.word_id, {});
       cardsByWord.get(c.word_id)[c.direction] = c;
     });
-    wordsListSummary.textContent = `Your words (${allWords.length})`;
+    wordsListSummary.textContent = `See your words & levels (${allWords.length})`;
     // Nothing to browse yet — open the form instead of an empty accordion,
     // matching the no-onboarding intent in BUILD-SPEC.md §8.
     if (allWords.length === 0) addEditDetails.open = true;
