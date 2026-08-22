@@ -41,7 +41,7 @@ function levenshtein(a, b) {
 }
 
 // Length brackets shifted down one from the doc's literal table so a
-// 4-letter word gets 1 char of tolerance — matching sync-engine.md's own
+// 4-letter word gets 1 char of tolerance — matching matcher.md's own
 // worked example (`kedy` vs `kedi` -> typo), which the literal 1-4=>0
 // table contradicts.
 function toleranceFor(len) {

@@ -27,8 +27,8 @@ git add -A && git commit -m "Specs"
 `CLAUDE.md` lives at the repo root, where Claude Code reads it automatically at
 the start of every session. The rest stay in `docs/`.
 
-Supabase setup is **not** needed yet. Phase 1 is local only. Doing it now means
-carrying credentials around for a week before anything uses them.
+There is no external service to set up at any phase. This app never talks to a
+network — see `CLAUDE.md`.
 
 ---
 
@@ -36,21 +36,22 @@ carrying credentials around for a week before anything uses them.
 
 > I'm building a personal Turkish vocabulary trainer as an offline-first PWA.
 > The full specs are in `docs/`. Read all of them before writing any code:
-> `BUILD-SPEC.md`, `data-model.md`, `scheduling-engine.md`, `sync-engine.md`,
-> and `design-spec.md`. `CLAUDE.md` at the root governs everything.
+> `BUILD-SPEC.md`, `data-model.md`, `scheduling-engine.md`, `matcher.md`,
+> `backup.md`, and `design-spec.md`. `CLAUDE.md` at the root governs
+> everything.
 >
 > I'm building this in four phases and I want to stop at the end of each one.
-> **This session is Phase 1 only: local-only, no auth, no Supabase, no network,
-> no service worker.** One device, data in Dexie. If you find yourself writing
-> anything that touches the network, you've gone too far.
+> **This session is Phase 1 only: local-only, no network, no service worker.**
+> One device, data in Dexie. There is no later phase that adds a network
+> either — this app never talks to one. If you find yourself writing anything
+> that touches the network, you've gone too far.
 >
 > Phase 1 scope:
-> - Dexie schema exactly as specified in `data-model.md` §5, including the
->   `dirty` and `updated_at` fields even though nothing reads them yet.
+> - Dexie schema exactly as specified in `data-model.md` §5.
 > - `scheduler.js` — the Leitner engine from `scheduling-engine.md`. Pure
 >   functions, no I/O, current date passed in as an argument.
-> - `matcher.js` — answer normalisation and comparison from `sync-engine.md`
->   §8–10. Also pure. The dotless-i case in §8 is the one that will bite; get
+> - `matcher.js` — answer normalisation and comparison from `matcher.md`
+>   §1–2. Also pure. The dotless-i case in §1 is the one that will bite; get
 >   it right.
 > - All three exercise types from `BUILD-SPEC.md` §5 — meet the word, multiple
 >   choice, typed answer — selected by level. The distractor rules in
@@ -60,10 +61,10 @@ carrying credentials around for a week before anything uses them.
 > - Design tokens and typography from `design-spec.md`, including the
 >   five-slot Leitner box indicator, which is the signature element.
 > - Tests for `scheduler.js` and `matcher.js` covering the cases listed in
->   `scheduling-engine.md` §8 and `sync-engine.md` §11. Plain JS, run in the
+>   `scheduling-engine.md` §12 and `matcher.md` §4. Plain JS, run in the
 >   browser or with `node --test`. No test framework dependency.
 >
-> Not in Phase 1: Supabase, auth, sync, service worker, manifest, stats screen,
+> Not in Phase 1: service worker, manifest, backup/import, stats screen,
 > practice mode, the mastered celebration.
 >
 > There is no streak, no XP, and no daily goal in this app — see
@@ -83,13 +84,13 @@ carrying credentials around for a week before anything uses them.
 
 ## Between phases
 
-Use the app for a few days before moving on. Phase 1 is genuinely usable on one
-device, and a week of real reviewing will surface things no spec can: whether
-ten cards is the right session size, whether the typo tolerance is too strict,
-whether the recognition gate is too slow.
+Use the app for a few days before moving on. Phase 1 is genuinely usable, and a
+week of real reviewing will surface things no spec can: whether ten cards is
+the right session size, whether the typo tolerance is too strict, whether the
+recognition gate is too slow.
 
-Adjust the constants before building sync on top. They are all in one place for
-exactly this reason.
+Adjust the constants before moving on. They are all in one place for exactly
+this reason.
 
 ---
 
@@ -97,27 +98,23 @@ exactly this reason.
 
 > Phase 2: make this an installable PWA. `manifest.json`, service worker with a
 > versioned cache name and old-cache cleanup on activate, app-shell caching,
-> icons. Follow `BUILD-SPEC.md` §10 and `CLAUDE.md` non-negotiable 3.
+> icons. Follow `BUILD-SPEC.md` §10 and `CLAUDE.md` non-negotiable 1.
 >
-> No Supabase yet. When it's done, tell me exactly how to install it to the
-> Home Screen on iOS and how to force an update after I deploy a change.
+> When it's done, tell me exactly how to install it to the Home Screen on iOS
+> and how to force an update after I deploy a change.
 
 ---
 
 ## Phase 3 prompt
 
-> Phase 3: auth and sync, per `sync-engine.md` §1–7.
+> Phase 3: backup and bulk import, per `backup.md`.
 >
-> Before writing app code, give me the exact SQL to run in the Supabase editor
-> — tables, triggers, and RLS policies from `data-model.md` §6–9 — plus the
-> verification snippet from §9 so I can confirm RLS is actually on before any
-> real data goes in.
+> Build the CSV export (full dataset, including Leitner progress per
+> `backup.md` §2–3) and the CSV import flow (duplicate detection by canonical
+> Turkish key, a preview with per-row skip/overwrite, per `backup.md` §4).
 >
-> Then: magic-link auth, then the sync engine. Push before pull, words before
-> cards. The UI must never await a network call.
->
-> The iOS redirect case in §2 is the likely failure point — tell me how to test
-> it properly on a real device.
+> This is also the bulk-add path for new words — a CSV with no progress
+> columns should just add new words at level 0.
 
 ---
 
@@ -150,8 +147,9 @@ unless the reason is genuinely good.
 **The service worker serves stale files** — bump the cache version. It will
 happen at least once regardless of how carefully it is built.
 
-**Sync produces duplicates** — almost always device-generated IDs being
-bypassed somewhere, or `on conflict do nothing` missing from the card trigger.
+**CSV import produces duplicate words** — check the canonical-key comparison
+in `backup.md` §4 is actually running before the row is inserted, not just
+warning after the fact.
 
-**Turkish characters compare wrongly** — `matcher.js` §8, and specifically
+**Turkish characters compare wrongly** — `matcher.md` §1, and specifically
 whether the explicit map runs after the locale lowercase, not before.

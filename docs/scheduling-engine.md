@@ -95,7 +95,6 @@ start after six months is punishment rather than scheduling.
 Level 0 never reaches this function. See §4.
 
 `last_reviewed_at` is set to now. `correct_count` or `wrong_count` increments.
-`dirty` is set to 1.
 
 ### On dropping to level 1
 
@@ -170,7 +169,7 @@ This case will happen and must not throw.
 
 ### `type` — levels 3 and up
 
-As specified in `sync-engine.md` §8–10: normalised comparison, diacritic
+As specified in `matcher.md` §2–3: normalised comparison, diacritic
 insensitive, typo tolerance by length.
 
 ## 6. Building the session queue

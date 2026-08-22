@@ -1,10 +1,11 @@
 import Dexie from 'https://esm.sh/dexie@4';
+import { normalise } from './matcher.js';
 
 export const db = new Dexie('turkish-trainer');
 
 db.version(1).stores({
-  words: 'id, updated_at, dirty, deleted',
-  cards: 'id, word_id, direction, level, due_at, updated_at, dirty, deleted, [level+due_at]',
+  words: 'id, updated_at, deleted',
+  cards: 'id, word_id, direction, level, due_at, updated_at, deleted, [level+due_at]',
   meta:  'key'
 });
 
@@ -25,8 +26,7 @@ function newCard(wordId, direction) {
     wrong_count: 0,
     introduced_at: null,
     updated_at: nowIso(),
-    deleted: false,
-    dirty: 1
+    deleted: false
   };
 }
 
@@ -41,8 +41,7 @@ export async function addWord({ tr, en, example = '', tags = '' }) {
     tags: tags.trim(),
     created_at: timestamp,
     updated_at: timestamp,
-    deleted: false,
-    dirty: 1
+    deleted: false
   };
   await db.transaction('rw', db.words, db.cards, async () => {
     await db.words.add(word);
@@ -57,19 +56,18 @@ export async function updateWord(id, { tr, en, example = '', tags = '' }) {
     en: en.trim(),
     example: example.trim(),
     tags: tags.trim(),
-    updated_at: nowIso(),
-    dirty: 1
+    updated_at: nowIso()
   });
 }
 
-// Tombstone, never a real delete — see CLAUDE.md non-negotiable 5. Cascades
+// Tombstone, never a real delete — see CLAUDE.md non-negotiable 4. Cascades
 // to both cards manually since there is no foreign-key trigger locally.
 export async function softDeleteWord(id) {
   const updated_at = nowIso();
   await db.transaction('rw', db.words, db.cards, async () => {
-    await db.words.update(id, { deleted: true, updated_at, dirty: 1 });
+    await db.words.update(id, { deleted: true, updated_at });
     const cards = await db.cards.where('word_id').equals(id).toArray();
-    await Promise.all(cards.map(c => db.cards.update(c.id, { deleted: true, updated_at, dirty: 1 })));
+    await Promise.all(cards.map(c => db.cards.update(c.id, { deleted: true, updated_at })));
   });
 }
 
@@ -108,6 +106,99 @@ export async function setMetaValue(key, value) {
 // put — not a partial update — is the natural way to persist its result.
 export async function saveCard(card) {
   await db.cards.put(card);
+}
+
+function firstAlt(field) {
+  return String(field || '').split('|')[0].trim();
+}
+
+function trKey(tr) {
+  return normalise(firstAlt(tr));
+}
+
+// Full local dataset in the shape backup.js expects: one row per word with
+// its two cards attached, so a CSV export can restore progress, not just content.
+export async function exportBackupRows() {
+  const [words, cards] = await Promise.all([listWords(), listCards()]);
+  const cardsByWord = new Map();
+  cards.forEach(c => {
+    if (!cardsByWord.has(c.word_id)) cardsByWord.set(c.word_id, {});
+    cardsByWord.get(c.word_id)[c.direction] = c;
+  });
+  return words.map(w => {
+    const wordCards = cardsByWord.get(w.id) || {};
+    return {
+      tr: w.tr,
+      en: w.en,
+      example: w.example,
+      tags: w.tags,
+      trToEnCard: wordCards.tr_to_en || null,
+      enToTrCard: wordCards.en_to_tr || null
+    };
+  });
+}
+
+// Matches an import row against existing words by canonical Turkish key,
+// so a bulk upload can flag duplicates rather than silently double-adding.
+export async function findWordByTr(tr) {
+  const words = await listWords();
+  const key = trKey(tr);
+  return words.find(w => trKey(w.tr) === key) || null;
+}
+
+function cardProgress(level, due_at) {
+  if (level === null || level === undefined) return {};
+  return {
+    level,
+    due_at: due_at || null,
+    updated_at: nowIso()
+  };
+}
+
+// Adds a brand-new word, applying any level/due_at carried in the import
+// row (a restored backup) instead of always starting both cards at level 0.
+export async function importNewWord({ tr, en, example, tags, levelTrToEn, dueTrToEn, levelEnToTr, dueEnToTr }) {
+  const word = await addWord({ tr, en, example, tags });
+  const cards = await getCardsForWord(word.id);
+  const trCard = cards.find(c => c.direction === 'tr_to_en');
+  const enCard = cards.find(c => c.direction === 'en_to_tr');
+  await Promise.all([
+    levelTrToEn !== null && levelTrToEn !== undefined
+      ? db.cards.update(trCard.id, cardProgress(levelTrToEn, dueTrToEn))
+      : Promise.resolve(),
+    levelEnToTr !== null && levelEnToTr !== undefined
+      ? db.cards.update(enCard.id, cardProgress(levelEnToTr, dueEnToTr))
+      : Promise.resolve()
+  ]);
+  return word;
+}
+
+// Overwrites an existing word's content and, when the import row carries
+// progress, its cards' level/due_at — the "replace" side of the duplicate
+// prompt during a bulk import.
+export async function overwriteWordWithImportRow(existingId, { tr, en, example, tags, levelTrToEn, dueTrToEn, levelEnToTr, dueEnToTr }) {
+  await updateWord(existingId, { tr, en, example, tags });
+  const cards = await getCardsForWord(existingId);
+  const trCard = cards.find(c => c.direction === 'tr_to_en');
+  const enCard = cards.find(c => c.direction === 'en_to_tr');
+  await Promise.all([
+    levelTrToEn !== null && levelTrToEn !== undefined
+      ? db.cards.update(trCard.id, cardProgress(levelTrToEn, dueTrToEn))
+      : Promise.resolve(),
+    levelEnToTr !== null && levelEnToTr !== undefined
+      ? db.cards.update(enCard.id, cardProgress(levelEnToTr, dueEnToTr))
+      : Promise.resolve()
+  ]);
+}
+
+// A full, permanent wipe — not a tombstone. This is the "start over" escape
+// hatch, distinct from softDeleteWord which only removes one word.
+export async function deleteAllData() {
+  await db.transaction('rw', db.words, db.cards, db.meta, async () => {
+    await db.words.clear();
+    await db.cards.clear();
+    await db.meta.clear();
+  });
 }
 
 export async function bumpIntroducedToday(today) {

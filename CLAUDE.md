@@ -5,8 +5,12 @@ Read this before writing any code. It governs everything.
 ## What this is
 
 A personal Turkish vocabulary trainer using the Leitner spaced-repetition
-system. Single user (the owner). Runs as an installable PWA on iPhone, iPad
-and Mac from one codebase. Works offline. Syncs across devices via Supabase.
+system. Single user, single device. Runs as an installable PWA. Works fully
+offline — there is no server and no account.
+
+Data lives only in the browser's local storage on that one device. Backup and
+bulk word entry both go through the same mechanism: exporting and importing a
+CSV file by hand. See `backup.md`.
 
 ## Stack — do not substitute
 
@@ -14,44 +18,48 @@ and Mac from one codebase. Works offline. Syncs across devices via Supabase.
 - **No build step.** The files served are the files written. No bundler, no
   transpiler, no npm scripts to produce output. ES modules loaded natively.
 - **Dexie** for local storage (wrapper over IndexedDB).
-- **Supabase JS client** for auth and sync, loaded from CDN as an ES module.
 - No CSS framework. Hand-written CSS with custom properties.
 - No state management library.
+- No backend, no database service, no auth provider. There is nothing to sign
+  up for and nothing to configure outside this repo.
 
 If a task seems to need a dependency, stop and ask rather than adding one.
 
 ## Architecture rule — the one that matters most
 
-**The UI never talks to Supabase. Ever.**
+**The UI only ever talks to Dexie.**
 
-    UI  ->  Dexie (local)  ->  sync engine  ->  Supabase
+    UI  ->  Dexie (local, in the browser)
 
-Every read and every write goes to Dexie, synchronously from the user's point
-of view. The sync engine runs separately and reconciles in the background.
+Every read and every write goes straight to Dexie. There is no second system
+to reconcile with, so there is no path where a button press waits on a
+network response.
 
 This means:
-- The app is fully usable offline, including adding words and reviewing.
+- The app is fully usable offline, always — that is the only mode it has.
 - No spinner ever appears between answering a question and seeing the result.
-- A failed network call can never lose a review or block the UI.
-
-Any code path where a button press awaits a Supabase response is a bug.
+- There is nothing that can go down, rate-limit, or need a service status page.
 
 ## Non-negotiables
 
-1. **Row Level Security must be on** for every Supabase table before any real
-   data is written. Policy: `user_id = auth.uid()`. Verify by querying with an
-   anonymous client and confirming zero rows.
-2. **Auth is magic-link only.** No password fields anywhere. Email signups are
-   disabled in the Supabase dashboard after the owner's account exists.
-3. **Service worker cache name must be versioned** (`vocab-v1`, `vocab-v2`...)
+1. **Service worker cache name must be versioned** (`vocab-v1`, `vocab-v2`...)
    and old caches deleted on activate. Stale caches are the number one cause
    of "my fix didn't deploy".
-4. **The Supabase anon key belongs in the source.** It is designed to be
-   public. Do not build key-hiding schemes; they are theatre. Security comes
-   from RLS.
-5. **Never delete rows.** Set `deleted = true`. See `sync-engine.md`.
-6. **Never generate IDs server-side or by autoincrement.** `crypto.randomUUID()`
-   on the device, always.
+2. **Never hard-delete a word or card from the UI's delete action.** Set
+   `deleted = true` instead. It costs nothing and it means a mis-tap is
+   recoverable by direct database inspection rather than gone.
+3. **Never generate IDs server-side or by autoincrement.** `crypto.randomUUID()`
+   on the device, always. There is only one device, but this also keeps a CSV
+   backup safe to re-import without ID collisions.
+4. **The app must be installed to the Home Screen.** iOS evicts
+   script-writable storage after roughly seven days without a visit for sites
+   that are not installed, which would wipe the local database. This is the
+   single most important thing standing between the owner and data loss, given
+   there is no cloud copy.
+5. **Encourage regular backups.** Since there is no sync and no server copy,
+   the CSV export in `backup.md` is the only thing standing between "lost
+   phone" and "lost vocabulary." The app should make it easy and occasionally
+   suggest it, without being naggy about it.
 
 ## File layout
 
@@ -63,13 +71,12 @@ Any code path where a button press awaits a Supabase response is a bug.
       app.css
     /js
       db.js             Dexie schema + local queries
-      sync.js           sync engine
-      auth.js           magic link flow
+      backup.js          CSV encode/decode for export & bulk import — pure functions
       scheduler.js      Leitner engine — pure functions, no DOM, no db
       matcher.js        answer normalisation + comparison — pure functions
       ui/
         review.js
-        words.js
+        words.js         also hosts the backup/import panel
         stats.js
       app.js            router + bootstrap
     /icons
@@ -79,9 +86,10 @@ Any code path where a button press awaits a Supabase response is a bug.
 - ES modules, named exports.
 - `async/await`, never raw `.then()` chains.
 - Plain functions over classes. No inheritance.
-- `scheduler.js` and `matcher.js` are **pure**: same input, same output, no
-  I/O, no `Date.now()` inside them — pass the current time in as an argument.
-  This is what makes them testable and what makes the logic reviewable.
+- `scheduler.js`, `matcher.js` and `backup.js` are **pure**: same input, same
+  output, no I/O, no `Date.now()` inside them — pass the current time in as an
+  argument. This is what makes them testable and what makes the logic
+  reviewable.
 - Comments explain *why*, not *what*. No commented-out code.
 - No `console.log` left in committed code except inside a `DEBUG` guard.
 
@@ -90,18 +98,15 @@ Any code path where a button press awaits a Supabase response is a bug.
 Each phase must run and be usable before the next begins.
 
 - **Phase 1** — local only. Dexie, add a word, review session, Leitner engine,
-  answer matching. No auth, no Supabase, no network. Data lives on one device.
+  answer matching. No network.
 - **Phase 2** — PWA. Manifest, service worker, offline shell, icons.
-- **Phase 3** — auth and sync. Supabase, magic link, RLS, the sync engine.
+- **Phase 3** — backup & bulk import. CSV export of the full dataset
+  (content + progress), CSV import with duplicate detection and a
+  skip/overwrite choice per row. See `backup.md`.
 - **Phase 4** — polish. Stats, editing, the level-up moment, empty states.
-
-The schema in `data-model.md` already includes every field sync needs
-(`id`, `updated_at`, `deleted`, `dirty`). Use it from Phase 1 even though
-nothing reads those fields yet. This is deliberate — it avoids a migration
-later.
 
 ## When in doubt
 
-Ask before: adding a dependency, changing the schema, changing the Leitner
-intervals, or making the UI await a network call. Everything else, use
-judgement and note the decision in the commit message.
+Ask before: adding a dependency, changing the schema, or changing the Leitner
+intervals. Everything else, use judgement and note the decision in the commit
+message.

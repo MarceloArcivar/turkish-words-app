@@ -4,6 +4,14 @@
   box-sizing: border-box;
 }
 
+/* Several elements below (.btn-primary, .btn-quiet, ...) declare their own
+   `display`, which otherwise wins the cascade over the UA default for
+   [hidden] at equal specificity (same specificity, later source wins) and
+   leaves "hidden" buttons visible. This has to stay authoritative. */
+[hidden] {
+  display: none !important;
+}
+
 html, body {
   margin: 0;
   padding: 0;
@@ -181,14 +189,36 @@ body {
 }
 
 .btn-quiet {
+  display: inline-flex;
+  align-items: center;
   font-family: inherit;
   font-size: 13px;
   font-weight: 500;
   color: var(--ink-soft);
+  text-decoration: none;
   background: none;
   border: none;
   padding: var(--s-2);
   cursor: pointer;
+}
+
+.search-input {
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 400;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line-firm);
+  border-radius: var(--r-md);
+  padding: var(--s-3) var(--s-4);
+  min-height: 44px;
+  width: 100%;
+  margin-bottom: var(--s-3);
+}
+
+.search-input:focus {
+  outline: 2px solid var(--cobalt);
+  outline-offset: 1px;
 }
 
 .word-list {
@@ -223,6 +253,38 @@ body {
   color: var(--ink-soft);
 }
 
+.word-row-levels {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  align-items: flex-end;
+  flex-shrink: 0;
+}
+
+.word-level-box {
+  display: flex;
+  gap: 2px;
+}
+
+.word-level-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  border: 1px solid var(--line-firm);
+}
+
+.word-level-dot.filled {
+  background: var(--cobalt);
+  border-color: var(--cobalt);
+}
+
+.word-level-mark {
+  color: var(--turquoise);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 8px;
+}
+
 .word-row-actions {
   display: flex;
   gap: var(--s-3);
@@ -249,6 +311,177 @@ body {
   color: var(--ink-faint);
   font-size: 13px;
   padding: var(--s-3) 0;
+}
+
+.backup-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  align-items: flex-start;
+}
+
+.btn-bordered {
+  border: 1px solid var(--line-firm);
+  border-radius: var(--r-md);
+  padding: var(--s-3) var(--s-4);
+}
+
+.backup-file-label {
+  display: inline-flex;
+  align-items: center;
+  position: relative;
+}
+
+/* Visually hidden, but NOT display:none — WebKit/Safari can silently refuse
+   to open the native file picker for a label-triggered <input type=file>
+   that is display:none, even though the same pattern works in Chromium. */
+.file-input-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.import-preview {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  border-top: 1px solid var(--line);
+}
+
+.import-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding: var(--s-2) 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+
+.import-row-actions {
+  display: flex;
+  gap: var(--s-2);
+  flex-shrink: 0;
+}
+
+.import-choice-active {
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-3);
+}
+
+.stat-tile {
+  background: var(--surface);
+  border: 1px solid var(--line-firm);
+  border-radius: var(--r-md);
+  padding: var(--s-4);
+}
+
+.stat-tile-highlight {
+  background: var(--turq-dim);
+  border-color: var(--turquoise);
+}
+
+.stat-tile-highlight .stat-n,
+.stat-tile-highlight .stat-l {
+  color: var(--turquoise);
+}
+
+.stat-n {
+  font-size: 28px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.stat-l {
+  font-size: 13px;
+  color: var(--ink-soft);
+  margin-top: var(--s-1);
+}
+
+.level-bars,
+.forecast-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 80px;
+}
+
+.level-bar,
+.forecast-bar {
+  flex: 1;
+  min-height: 2px;
+  background: var(--cobalt);
+  border-radius: var(--r-sm) var(--r-sm) 0 0;
+}
+
+.level-bar-labels {
+  display: flex;
+  gap: 4px;
+  margin-top: var(--s-1);
+}
+
+.level-bar-labels span {
+  flex: 1;
+  text-align: center;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.forecast-bar {
+  background: var(--cobalt-dim);
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-soft);
+  background: var(--surface);
+  border: 1px solid var(--line-firm);
+  border-radius: 999px;
+  padding: var(--s-1) var(--s-4);
+}
+
+.mastered-tag {
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--turquoise);
+}
+
+.warning-text {
+  color: var(--bole);
+}
+
+.btn-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--bole);
+  background: var(--surface);
+  border: 1px solid var(--bole);
+  border-radius: var(--r-md);
+  padding: var(--s-3) var(--s-4);
+  min-height: 44px;
+  cursor: pointer;
 }
 
 .session-screen {

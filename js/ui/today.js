@@ -37,6 +37,7 @@ export async function renderToday(root) {
         <h1 class="screen-title">Today</h1>
         <p class="today-finished">${message}</p>
         <a class="btn-primary" href="#/words">Add words</a>
+        <a class="btn-quiet" href="#/practice">Practice</a>
       </div>
     `;
     return;
@@ -54,6 +55,7 @@ export async function renderToday(root) {
       <h1 class="screen-title">Today</h1>
       <div class="today-counts">${parts.join('')}</div>
       <a class="btn-primary" href="#/session">Start session</a>
+      <a class="btn-quiet" href="#/practice">Practice</a>
     </div>
   `;
 }

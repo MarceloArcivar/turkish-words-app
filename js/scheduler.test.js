@@ -8,6 +8,11 @@ import {
   pickDistractors,
   buildSession,
   dueCounts,
+  levelDistribution,
+  dueForecast,
+  masteredThisMonth,
+  buildPracticeQueue,
+  recordPracticeResult,
   DEFAULTS
 } from './scheduler.js';
 
@@ -23,7 +28,6 @@ function card(overrides = {}) {
     wrong_count: 0,
     introduced_at: null,
     deleted: false,
-    dirty: 0,
     ...overrides
   };
 }
@@ -231,4 +235,84 @@ test('dueCounts reports due, mastered, retired and total', () => {
   assert.equal(counts.mastered, 1);
   assert.equal(counts.retired, 1);
   assert.equal(counts.total, 4);
+});
+
+// --- levelDistribution / dueForecast / masteredThisMonth -------------------
+
+test('levelDistribution counts only levels 1-5, ignoring new/mastered/retired', () => {
+  const cards = [
+    card({ id: 'a', level: 0 }),
+    card({ id: 'b', level: 1 }),
+    card({ id: 'c', level: 1 }),
+    card({ id: 'd', level: 3 }),
+    card({ id: 'e', level: 6 }),
+    card({ id: 'f', level: 7 })
+  ];
+  const dist = levelDistribution(cards);
+  assert.deepEqual(dist, { 1: 2, 2: 0, 3: 1, 4: 0, 5: 0 });
+});
+
+test('levelDistribution excludes deleted cards', () => {
+  const cards = [card({ id: 'a', level: 2, deleted: true }), card({ id: 'b', level: 2 })];
+  assert.equal(levelDistribution(cards)[2], 1);
+});
+
+test('dueForecast buckets due cards by day for the requested window', () => {
+  const cards = [
+    card({ id: 'a', level: 2, due_at: '2026-01-01' }),
+    card({ id: 'b', level: 3, due_at: '2026-01-01' }),
+    card({ id: 'c', level: 2, due_at: '2026-01-03' }),
+    card({ id: 'd', level: 0, due_at: null })
+  ];
+  const forecast = dueForecast(cards, '2026-01-01', 3);
+  assert.deepEqual(forecast, [2, 0, 1]);
+});
+
+test('masteredThisMonth counts mastered_at within the given month only', () => {
+  const cards = [
+    card({ id: 'a', level: 6, mastered_at: '2026-01-15' }),
+    card({ id: 'b', level: 7, mastered_at: '2026-01-02' }),
+    card({ id: 'c', level: 6, mastered_at: '2025-12-20' })
+  ];
+  assert.equal(masteredThisMonth(cards, '2026-01-31'), 2);
+});
+
+// --- Practice mode -----------------------------------------------------------
+
+test('buildPracticeQueue only draws from levels 1-5', () => {
+  const cards = [
+    card({ id: 'a', level: 0 }),
+    card({ id: 'b', level: 6 }),
+    card({ id: 'c', level: 7 }),
+    card({ id: 'd', level: 3 })
+  ];
+  const queue = buildPracticeQueue(cards, 10);
+  assert.equal(queue.length, 1);
+  assert.equal(queue[0].card.id, 'd');
+});
+
+test('buildPracticeQueue respects the count cap', () => {
+  const cards = Array.from({ length: 8 }, (_, i) => card({ id: `c${i}`, level: 2 }));
+  assert.equal(buildPracticeQueue(cards, 5).length, 5);
+});
+
+test('recordPracticeResult only touches correct_count/wrong_count', () => {
+  const c = card({ level: 3, due_at: '2026-01-05', correct_count: 2, wrong_count: 1 });
+  const correct = recordPracticeResult(c, true);
+  assert.equal(correct.correct_count, 3);
+  assert.equal(correct.wrong_count, 1);
+  assert.equal(correct.level, 3);
+  assert.equal(correct.due_at, '2026-01-05');
+
+  const wrong = recordPracticeResult(c, false);
+  assert.equal(wrong.correct_count, 2);
+  assert.equal(wrong.wrong_count, 2);
+  assert.equal(wrong.level, 3);
+});
+
+test('recordPracticeResult does not mutate its input', () => {
+  const c = card({ level: 3 });
+  const frozen = JSON.stringify(c);
+  recordPracticeResult(c, true);
+  assert.equal(JSON.stringify(c), frozen);
 });

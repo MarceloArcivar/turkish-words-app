@@ -1,6 +1,34 @@
-import { addWord, updateWord, softDeleteWord, listWords, getWord } from '../db.js';
+import {
+  addWord,
+  updateWord,
+  softDeleteWord,
+  listWords,
+  listCards,
+  getWord,
+  getMeta,
+  setMetaValue,
+  exportBackupRows,
+  findWordByTr,
+  importNewWord,
+  overwriteWordWithImportRow,
+  deleteAllData
+} from '../db.js';
 import { normalise } from '../matcher.js';
+import { LEVEL_MASTERED } from '../scheduler.js';
 import { firstAlt, escapeHtml } from './format.js';
+import { wordsToCsv, csvToRows, parseImportRow } from '../backup.js';
+
+function miniLevelHtml(card) {
+  if (!card || card.level >= LEVEL_MASTERED) {
+    return '<span class="word-level-mark" title="Mastered">&#10003;</span>';
+  }
+  const filled = Math.max(0, Math.min(5, card.level));
+  return `
+    <span class="word-level-box" title="Level ${card.level}">
+      ${Array.from({ length: 5 }, (_, i) => `<span class="word-level-dot${i < filled ? ' filled' : ''}"></span>`).join('')}
+    </span>
+  `;
+}
 
 export async function renderAddEdit(root) {
   root.innerHTML = `
@@ -34,7 +62,27 @@ export async function renderAddEdit(root) {
       </form>
 
       <h2 class="screen-title-sm">Words</h2>
+      <input id="word-search" class="search-input" type="search" placeholder="Search words" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
       <ul id="word-list" class="word-list"></ul>
+
+      <h2 class="screen-title-sm">Backup</h2>
+      <div class="backup-panel">
+        <button type="button" class="btn-quiet btn-bordered" id="backup-export">Download backup (.csv)</button>
+        <label class="btn-quiet btn-bordered backup-file-label">
+          Import from CSV
+          <input type="file" id="backup-file" accept=".csv,text/csv" class="file-input-visually-hidden">
+        </label>
+        <p id="backup-hint" class="field-hint"></p>
+        <p id="import-status" class="field-hint" hidden></p>
+        <ul id="import-preview" class="import-preview" hidden></ul>
+        <button type="button" class="btn-primary" id="import-confirm" hidden>Import</button>
+      </div>
+
+      <h2 class="screen-title-sm">Danger zone</h2>
+      <div class="backup-panel">
+        <button type="button" class="btn-danger" id="delete-all">Delete all data</button>
+        <p class="field-hint">Permanently erases every word and all progress on this device. This cannot be undone — download a backup above first if you want to keep a copy.</p>
+      </div>
     </div>
   `;
 
@@ -50,6 +98,10 @@ export async function renderAddEdit(root) {
   const saveBtn = root.querySelector('#f-save');
   const titleEl = root.querySelector('.screen-title');
   const list = root.querySelector('#word-list');
+  const searchInput = root.querySelector('#word-search');
+
+  let allWords = [];
+  let cardsByWord = new Map();
 
   function resetForm() {
     editingId = null;
@@ -60,25 +112,52 @@ export async function renderAddEdit(root) {
     saveBtn.textContent = 'Save';
   }
 
-  async function refreshList() {
-    const words = await listWords();
+  // Matches on either field, diacritic-insensitive — same normalise() the
+  // matcher uses, so searching "gormek" finds "görmek" (design-spec.md §7).
+  function matchesQuery(word, query) {
+    if (!query) return true;
+    return normalise(word.tr).includes(query) || normalise(word.en).includes(query);
+  }
+
+  function renderList() {
+    const query = normalise(searchInput.value);
+    const filtered = allWords.filter(w => matchesQuery(w, query));
+
     list.innerHTML =
-      words
-        .map(
-          w => `
+      filtered
+        .map(w => {
+          const wordCards = cardsByWord.get(w.id) || {};
+          return `
         <li class="word-row" data-id="${w.id}">
           <div class="word-row-text">
             <span class="word-tr">${escapeHtml(firstAlt(w.tr))}</span>
             <span class="word-en">${escapeHtml(firstAlt(w.en))}</span>
           </div>
+          <div class="word-row-levels">
+            ${miniLevelHtml(wordCards.tr_to_en)}
+            ${miniLevelHtml(wordCards.en_to_tr)}
+          </div>
           <div class="word-row-actions">
             <button type="button" class="link-btn" data-action="edit" data-id="${w.id}">Edit</button>
             <button type="button" class="link-btn link-btn-danger" data-action="delete" data-id="${w.id}">Delete</button>
           </div>
-        </li>`
-        )
-        .join('') || '<li class="word-list-empty">No words yet.</li>';
+        </li>`;
+        })
+        .join('') || `<li class="word-list-empty">${query ? 'No matches.' : 'No words yet.'}</li>`;
   }
+
+  async function loadWords() {
+    const [words, cards] = await Promise.all([listWords(), listCards()]);
+    allWords = words;
+    cardsByWord = new Map();
+    cards.forEach(c => {
+      if (!cardsByWord.has(c.word_id)) cardsByWord.set(c.word_id, {});
+      cardsByWord.get(c.word_id)[c.direction] = c;
+    });
+    renderList();
+  }
+
+  searchInput.addEventListener('input', renderList);
 
   list.addEventListener('click', async e => {
     const btn = e.target.closest('button[data-action]');
@@ -107,7 +186,7 @@ export async function renderAddEdit(root) {
       if (!confirm(`Delete ${firstAlt(word.tr)}?`)) return;
       await softDeleteWord(id);
       if (editingId === id) resetForm();
-      await refreshList();
+      await loadWords();
     }
   });
 
@@ -138,9 +217,160 @@ export async function renderAddEdit(root) {
       dupWarning.textContent = `${firstAlt(tr)} already exists — saved anyway.`;
     }
 
-    await refreshList();
+    await loadWords();
   });
 
-  await refreshList();
+  // --- Backup: export the whole dataset (content + Leitner progress) as a
+  // CSV file, and re-import it later — either to restore after data loss or
+  // to bulk-add new words in the same format.
+
+  const exportBtn = root.querySelector('#backup-export');
+  const fileInput = root.querySelector('#backup-file');
+  const backupHint = root.querySelector('#backup-hint');
+  const importStatus = root.querySelector('#import-status');
+  const importPreview = root.querySelector('#import-preview');
+  const importConfirmBtn = root.querySelector('#import-confirm');
+  const deleteAllBtn = root.querySelector('#delete-all');
+
+  let pendingImport = []; // [{ row, existing, decision: 'add'|'skip'|'overwrite' }]
+
+  // There's no server copy of this data — CLAUDE.md non-negotiable 5 asks
+  // for a gentle, non-nagging nudge rather than silence.
+  const STALE_BACKUP_DAYS = 14;
+
+  async function refreshBackupHint() {
+    const meta = await getMeta();
+    const lastBackupAt = meta.last_backup_at;
+    if (!lastBackupAt) {
+      backupHint.textContent = "You haven't backed up yet — words only live on this device.";
+      backupHint.classList.add('warning-text');
+      return;
+    }
+    const days = Math.floor((Date.now() - new Date(lastBackupAt).getTime()) / 86400000);
+    const stale = days >= STALE_BACKUP_DAYS;
+    backupHint.textContent =
+      days === 0
+        ? 'Backed up today.'
+        : `Last backup: ${days} day${days === 1 ? '' : 's'} ago.${stale ? ' Worth downloading a fresh one.' : ''}`;
+    backupHint.classList.toggle('warning-text', stale);
+  }
+
+  exportBtn.addEventListener('click', async () => {
+    const rows = await exportBackupRows();
+    const csv = wordsToCsv(rows);
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `turkish-words-backup-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    await setMetaValue('last_backup_at', new Date().toISOString());
+    await refreshBackupHint();
+  });
+
+  // Full, permanent wipe — the escape hatch for someone who wants to start
+  // over. Two confirmations because there is no undo and no cloud copy.
+  deleteAllBtn.addEventListener('click', async () => {
+    const count = allWords.length;
+    if (count === 0) return;
+    const proceed = confirm(
+      `Delete all ${count} word${count === 1 ? '' : 's'} and every bit of progress? This cannot be undone.`
+    );
+    if (!proceed) return;
+    const typed = prompt('Type DELETE to confirm.');
+    if (typed !== 'DELETE') return;
+
+    await deleteAllData();
+    resetForm();
+    await loadWords();
+    await refreshBackupHint();
+  });
+
+  function renderImportPreview() {
+    if (pendingImport.length === 0) {
+      importPreview.hidden = true;
+      importConfirmBtn.hidden = true;
+      return;
+    }
+    importPreview.hidden = false;
+    importConfirmBtn.hidden = false;
+    const toImport = pendingImport.filter(p => p.decision !== 'skip').length;
+    importConfirmBtn.textContent = `Import ${toImport} word${toImport === 1 ? '' : 's'}`;
+
+    importPreview.innerHTML = pendingImport
+      .map((p, i) => {
+        const label = `${escapeHtml(firstAlt(p.row.tr))} — ${escapeHtml(firstAlt(p.row.en))}`;
+        if (!p.existing) {
+          return `<li class="import-row"><span>${label}</span><span class="badge badge-new">New</span></li>`;
+        }
+        return `
+          <li class="import-row">
+            <span>${label}</span>
+            <span class="import-row-actions">
+              <button type="button" class="link-btn${p.decision === 'skip' ? ' import-choice-active' : ''}" data-action="skip" data-i="${i}">Skip</button>
+              <button type="button" class="link-btn${p.decision === 'overwrite' ? ' import-choice-active' : ''}" data-action="overwrite" data-i="${i}">Overwrite</button>
+            </span>
+          </li>`;
+      })
+      .join('');
+  }
+
+  importPreview.addEventListener('click', e => {
+    const btn = e.target.closest('button[data-action]');
+    if (!btn) return;
+    const i = Number(btn.dataset.i);
+    pendingImport[i].decision = btn.dataset.action;
+    renderImportPreview();
+  });
+
+  fileInput.addEventListener('change', async () => {
+    const file = fileInput.files[0];
+    fileInput.value = '';
+    if (!file) return;
+
+    const text = await file.text();
+    const rows = csvToRows(text).map(parseImportRow).filter(r => r.tr && r.en);
+
+    if (rows.length === 0) {
+      importStatus.hidden = false;
+      importStatus.textContent = 'No valid rows found in that file.';
+      pendingImport = [];
+      renderImportPreview();
+      return;
+    }
+
+    pendingImport = [];
+    for (const row of rows) {
+      const existing = await findWordByTr(row.tr);
+      pendingImport.push({ row, existing, decision: existing ? 'skip' : 'add' });
+    }
+
+    importStatus.hidden = false;
+    const dupCount = pendingImport.filter(p => p.existing).length;
+    importStatus.textContent = dupCount
+      ? `${rows.length} rows read — ${dupCount} already exist. Choose skip or overwrite for each.`
+      : `${rows.length} new words ready to import.`;
+
+    renderImportPreview();
+  });
+
+  importConfirmBtn.addEventListener('click', async () => {
+    for (const p of pendingImport) {
+      if (p.decision === 'skip') continue;
+      if (p.decision === 'overwrite' && p.existing) {
+        await overwriteWordWithImportRow(p.existing.id, p.row);
+      } else {
+        await importNewWord(p.row);
+      }
+    }
+    pendingImport = [];
+    importStatus.hidden = true;
+    renderImportPreview();
+    await loadWords();
+  });
+
+  await loadWords();
+  await refreshBackupHint();
   trInput.focus();
 }

@@ -4,7 +4,7 @@
 
 The owner is learning Turkish and collects new words and phrases daily. This
 app turns that growing list into long-term memory using the Leitner
-spaced-repetition system, in short sessions on whichever device is to hand.
+spaced-repetition system, in short sessions on one device.
 
 **The north-star feature is the scheduling engine.** Anything that makes the
 daily session faster to start and harder to skip is worth building. Anything
@@ -18,14 +18,14 @@ the mastered count is climbing. That means:
 - A session must be startable in **two taps from the Home Screen icon**.
 - A session must be completable in **under three minutes**.
 - It must work with no signal, standing on a platform.
-- Progress must be identical on all three devices without the owner thinking
-  about it.
+- A lost or wiped device must not mean lost vocabulary, as long as the owner
+  has downloaded a backup — see `backup.md`.
 
 ## 3. Scope
 
 ### In scope (v1)
 
-- Add words manually in the app, and in bulk via the Supabase table editor.
+- Add words manually in the app, and in bulk via CSV import — see `backup.md`.
 - Daily session drawn from what is actually due, plus a few new words.
 - Five Leitner levels with widening intervals, a mastered state, and a single
   recall check six months later.
@@ -38,14 +38,15 @@ the mastered count is climbing. That means:
 - Edit and delete words.
 - Stats: total, mastered, mastered this month, level distribution, 14-day
   forecast.
-- Offline-first, installable, cross-device sync.
+- CSV export/import for backup and bulk add — see `backup.md`.
+- Offline-first, installable.
 
 ### Out of scope (v1)
 
 Audio and pronunciation. Images. Example-sentence testing. Grammar drills.
-Conjugation. Sharing. Any second user account. Import from Anki. Leech
-detection. Themes. Dark mode. **Streaks, XP, leagues, lives, or any other
-engagement mechanic** — see §11.
+Conjugation. Sharing. Any second user account. Multi-device sync. A backend of
+any kind. Import from Anki. Leech detection. Themes. Dark mode. **Streaks, XP,
+leagues, lives, or any other engagement mechanic** — see §11.
 
 Write these down and leave them alone. The failure mode for a project like
 this is building features instead of reviewing vocabulary.
@@ -207,10 +208,10 @@ day's work being done, not as a dead end or an error.
 example and tags optional. Saving creates the word plus both cards and returns
 to an empty form, so several can go in at once.
 
-**Supabase table editor** — a spreadsheet grid for bulk entry and paste. Rows
-appear on devices at next sync. A database trigger creates the two cards
-automatically (`data-model.md` §8) — without it, bulk-added words are invisible
-to the scheduler.
+**CSV import** — for a lesson's worth of new words at once, or a full backup
+restore. See `backup.md`. Every imported row creates both cards, same as
+adding one word at a time — there is no separate path where a word can exist
+without its cards and go invisible to the scheduler.
 
 ### Alternatives — the `|` convention
 
@@ -249,34 +250,33 @@ web push proves workable on an installed iOS PWA. One. Not a nag.
 
 ## 12. Architecture
 
-Four layers, strictly ordered. Each may only call the layer below.
+Three layers, strictly ordered. Each may only call the layer below.
 
-    ui/          screens, rendering, event handlers
-    scheduler.js + matcher.js     pure logic, no I/O
-    db.js        Dexie — all local reads and writes
-    sync.js      Supabase — background only
+    ui/                            screens, rendering, event handlers
+    scheduler.js + matcher.js + backup.js     pure logic, no I/O
+    db.js                          Dexie — all local reads and writes
 
-`sync.js` may write to `db.js`. **`ui/` may never call `sync.js` directly**
-except to request a sync; it never awaits data from it.
+`scheduler.js`, `matcher.js` and `backup.js` take plain objects/strings and
+return plain objects/strings. They import nothing from `db.js`, touch no DOM,
+and never read the clock — current time is always a parameter. This makes the
+trickiest logic in the app the easiest to verify.
 
-`scheduler.js` and `matcher.js` take plain objects and return plain objects.
-They import nothing from `db.js`, touch no DOM, and never read the clock —
-current time is always a parameter. This makes the trickiest logic in the app
-the easiest to verify.
+There is no fourth layer. Nothing in this app talks to a network.
 
 ## 13. Hosting and deployment
 
-Static files on GitHub Pages, Netlify or Cloudflare Pages. All free, all serve
-HTTPS, which the service worker requires.
+Static files on GitHub Pages, Netlify or Cloudflare Pages, or simply opened
+locally during development. All free, all serve HTTPS, which the service
+worker requires for a real deployment.
 
-A public repo is fine. The code reveals nothing; the anon key is meant to be
-public and RLS protects the data. A private repo on Netlify or Cloudflare is
-also fine, but it is a preference, not a security measure.
+A public repo is fine — there is no key or credential in this codebase to
+protect, because there is nothing to authenticate against.
 
-**The app must be installed to the Home Screen on every device.** iOS evicts
-script-writable storage after roughly seven days without a visit for sites
-that are not installed, which would wipe both the local database and the auth
-session. Load-bearing, not polish.
+**The app must be installed to the Home Screen.** iOS evicts script-writable
+storage after roughly seven days without a visit for sites that are not
+installed, which would wipe the local database — the only copy of the data
+that exists besides a manual CSV backup (`backup.md`). Load-bearing, not
+polish.
 
 ## 14. Quality floor
 

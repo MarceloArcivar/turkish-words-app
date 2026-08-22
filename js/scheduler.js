@@ -65,7 +65,6 @@ function shuffle(arr) {
 export function applyReview(card, wasCorrect, today) {
   const next = { ...card };
   next.last_reviewed_at = today;
-  next.dirty = 1;
 
   if (wasCorrect) {
     next.correct_count = (card.correct_count || 0) + 1;
@@ -101,8 +100,7 @@ export function introduce(card, today) {
     ...card,
     level: 1,
     due_at: addDays(today, 1),
-    introduced_at: today,
-    dirty: 1
+    introduced_at: today
   };
 }
 
@@ -254,4 +252,57 @@ export function dueCounts(cards, today, meta) {
   }
 
   return { due, newAvailable, mastered, retired, total };
+}
+
+// Cards actively in rotation, one count per level 1-5. Levels 0 (new), 6
+// (mastered) and 7 (retired) are reported elsewhere (dueCounts) since they
+// aren't "in progress" in the same sense.
+export function levelDistribution(cards) {
+  const dist = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+  cards
+    .filter(c => !c.deleted)
+    .forEach(c => {
+      if (dist[c.level] !== undefined) dist[c.level]++;
+    });
+  return dist;
+}
+
+// One count per day for the next `days` days, starting today. Only counts
+// cards that are actually scheduled (level 1-6, due_at set) — new and
+// retired cards never show up in a due forecast.
+export function dueForecast(cards, today, days = 14) {
+  const active = cards.filter(c => !c.deleted && c.level >= 1 && c.level <= 6 && c.due_at);
+  return Array.from({ length: days }, (_, i) => {
+    const date = addDays(today, i);
+    return active.filter(c => c.due_at === date).length;
+  });
+}
+
+// mastered_at is stamped with the same 'YYYY-MM-DD' `today` string
+// applyReview receives, so a plain string-prefix comparison is enough — no
+// date parsing needed.
+export function masteredThisMonth(cards, today) {
+  const month = today.slice(0, 7);
+  return cards.filter(c => !c.deleted && c.mastered_at && c.mastered_at.slice(0, 7) === month).length;
+}
+
+// Practice draws random cards from levels 1-5 regardless of due date and
+// never introduces new words — see scheduling-engine.md §9.
+export function buildPracticeQueue(cards, count = DEFAULTS.reviewTarget) {
+  const eligible = cards.filter(c => !c.deleted && c.level >= 1 && c.level <= 5);
+  return shuffle(eligible)
+    .slice(0, count)
+    .map(card => ({ card, mode: MODES[card.level] }));
+}
+
+// Practice writes correct_count/wrong_count only — no level, no due_at, no
+// scheduling effect at all. See scheduling-engine.md §9.
+export function recordPracticeResult(card, wasCorrect) {
+  const next = { ...card };
+  if (wasCorrect) {
+    next.correct_count = (card.correct_count || 0) + 1;
+  } else {
+    next.wrong_count = (card.wrong_count || 0) + 1;
+  }
+  return next;
 }

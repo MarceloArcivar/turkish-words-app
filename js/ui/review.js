@@ -1,9 +1,20 @@
 import { listCards, listWords, getMeta, saveCard, bumpIntroducedToday } from '../db.js';
-import { applyReview, introduce, pickDistractors, buildSession, todayString, LEVEL_MASTERED } from '../scheduler.js';
+import {
+  applyReview,
+  introduce,
+  pickDistractors,
+  buildSession,
+  buildPracticeQueue,
+  recordPracticeResult,
+  todayString,
+  LEVEL_MASTERED
+} from '../scheduler.js';
 import { checkAnswer } from '../matcher.js';
 import { firstAlt, escapeHtml } from './format.js';
 
 const AUTO_ADVANCE_MS = 800;
+const MASTERED_HOLD_MS = 2500;
+const PRACTICE_PILL = '<span class="pill">Practice — nothing is scored</span>';
 
 function shuffle(arr) {
   const a = arr.slice();
@@ -48,7 +59,7 @@ function updateBoxLevel(root, newLevel) {
 }
 
 // Wagner-Fischer with backtrace, used only to highlight where a typed
-// answer differs from the canonical spelling (sync-engine.md §10).
+// answer differs from the canonical spelling (matcher.md §3).
 function diffCanonical(typed, canonical) {
   const m = typed.length;
   const n = canonical.length;
@@ -95,7 +106,37 @@ export async function renderSession(root) {
     return;
   }
 
+  await runQueue(root, queue, words, today, { practice: false });
+}
+
+export async function renderPractice(root) {
+  const [cards, words] = await Promise.all([listCards(), listWords()]);
+  const queue = buildPracticeQueue(cards);
+
+  if (queue.length === 0) {
+    root.innerHTML = `
+      <div class="screen today-screen">
+        <h1 class="screen-title">Practice</h1>
+        <p class="today-finished">Not enough words in active review yet — practice draws from words at levels 1–5.</p>
+        <a class="btn-primary" href="#/today">Back</a>
+      </div>
+    `;
+    return;
+  }
+
+  await runQueue(root, queue, words, todayString(), { practice: true });
+}
+
+async function runQueue(root, queue, words, today, opts) {
   let index = 0;
+  let activeKeyHandler = null;
+
+  function clearKeyHandler() {
+    if (activeKeyHandler) {
+      document.removeEventListener('keydown', activeKeyHandler);
+      activeKeyHandler = null;
+    }
+  }
 
   function wordFor(card) {
     return words.find(w => w.id === card.word_id);
@@ -111,6 +152,7 @@ export async function renderSession(root) {
   }
 
   function showEntry() {
+    clearKeyHandler();
     const entry = queue[index];
     const word = wordFor(entry.card);
     if (!word) {
@@ -165,14 +207,41 @@ export async function renderSession(root) {
     );
   }
 
+  function showMasteredCelebration(shell, word) {
+    shell.classList.remove('result-correct', 'result-wrong', 'result-typo');
+    shell.classList.add('result-correct');
+    shell.innerHTML = `
+      <div class="prompt-word">${escapeHtml(firstAlt(word.tr))}</div>
+      <div class="prompt-en">${escapeHtml(firstAlt(word.en))}</div>
+      <div class="mastered-tag">mastered</div>
+    `;
+    setTimeout(next, MASTERED_HOLD_MS);
+  }
+
   async function finishAnswer(shell, entry, wasCorrect, resultKind) {
-    const preview = applyReview(entry.card, wasCorrect, today);
-    if (entry.scheduled) await saveCard(preview);
+    const previousLevel = entry.card.level;
+    let preview;
+
+    if (opts.practice) {
+      preview = recordPracticeResult(entry.card, wasCorrect);
+      await saveCard(preview);
+    } else {
+      preview = applyReview(entry.card, wasCorrect, today);
+      if (entry.scheduled) await saveCard(preview);
+    }
     entry.card = preview;
 
-    updateBoxLevel(shell, preview.level);
+    const justMastered = !opts.practice && wasCorrect && previousLevel === 5 && preview.level === LEVEL_MASTERED;
+    if (justMastered) {
+      showMasteredCelebration(shell, wordFor(preview));
+      return;
+    }
+
+    if (!opts.practice) updateBoxLevel(shell, preview.level);
     shell.classList.remove('result-correct', 'result-wrong', 'result-typo');
-    shell.classList.add(`result-${resultKind}`);
+    if (!(opts.practice && resultKind === 'correct')) {
+      shell.classList.add(`result-${resultKind}`);
+    }
 
     if (resultKind === 'correct') {
       setTimeout(next, AUTO_ADVANCE_MS);
@@ -197,8 +266,8 @@ export async function renderSession(root) {
 
     const shell = screenShell(
       `
-      ${directionBadge(entry.card.direction)}
-      ${leitnerBoxHtml(entry.card.level)}
+      ${opts.practice ? PRACTICE_PILL : directionBadge(entry.card.direction)}
+      ${opts.practice ? '' : leitnerBoxHtml(entry.card.level)}
       <div class="prompt-word">${escapeHtml(firstAlt(word[shownField]))}</div>
       <div class="choice-options">
         ${options
@@ -212,10 +281,20 @@ export async function renderSession(root) {
       `${index + 1} / ${queue.length}`
     );
 
+    function handleKey(e) {
+      const n = Number(e.key);
+      if (n < 1 || n > options.length) return;
+      const btn = shell.querySelector(`.choice-option[data-index="${n - 1}"]`);
+      if (btn && !btn.disabled) btn.click();
+    }
+    activeKeyHandler = handleKey;
+    document.addEventListener('keydown', handleKey);
+
     shell.querySelectorAll('.choice-option').forEach(btn => {
       btn.addEventListener(
         'click',
         async () => {
+          clearKeyHandler();
           shell.querySelectorAll('.choice-option').forEach(b => (b.disabled = true));
           const wasCorrect = btn.dataset.correct === 'true';
           btn.classList.add(wasCorrect ? 'choice-correct' : 'choice-wrong');
@@ -239,8 +318,8 @@ export async function renderSession(root) {
 
     const shell = screenShell(
       `
-      ${directionBadge(entry.card.direction)}
-      ${leitnerBoxHtml(entry.card.level)}
+      ${opts.practice ? PRACTICE_PILL : directionBadge(entry.card.direction)}
+      ${opts.practice ? '' : leitnerBoxHtml(entry.card.level)}
       <div class="prompt-word">${escapeHtml(firstAlt(word[shownField]))}</div>
       <form id="type-form" class="type-form">
         <input id="type-input" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" autofocus>
