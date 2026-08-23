@@ -1,67 +1,72 @@
-import { listCards, listWords, getMeta } from '../db.js';
-import { dueCounts, levelDistribution, dueForecast, masteredThisMonth, todayString } from '../scheduler.js';
-import { escapeHtml } from './format.js';
+import { listCards, listWords } from '../db.js';
+import { LEVEL_MASTERED } from '../scheduler.js';
+import { groupCardsByWord } from './format.js';
 
-const FORECAST_DAYS = 14;
+const STRUGGLING_WRONG_THRESHOLD = 3;
+const STRUGGLING_MAX_LEVEL = 2;
 
-function monthName(today) {
-  return new Date(`${today}T00:00:00`).toLocaleDateString('en', { month: 'long' });
+function isStruggling(cards) {
+  return [cards.tr_to_en, cards.en_to_tr].some(
+    c => c && (c.wrong_count || 0) >= STRUGGLING_WRONG_THRESHOLD && c.level <= STRUGGLING_MAX_LEVEL
+  );
 }
 
-export async function renderStats(root, { onLevelClick } = {}) {
-  const today = todayString();
-  const [cards, words, meta] = await Promise.all([listCards(), listWords(), getMeta()]);
+function isMastered(cards) {
+  return [cards.tr_to_en, cards.en_to_tr].some(c => c && c.level >= LEVEL_MASTERED);
+}
 
-  const counts = dueCounts(cards, today, meta);
-  const dist = levelDistribution(cards);
-  const forecast = dueForecast(cards, today, FORECAST_DAYS);
-  const masteredMonth = masteredThisMonth(cards, today);
+// Progress: five Leitner slots (levels 1-5, tappable), a plain summary line,
+// and two extra word-level filters in the same row. Every one of these
+// filters feeds the same Words-list filter via onFilterClick — that
+// cross-link, not the page layout itself, is the point of the redesign.
+export async function renderStats(root, { onFilterClick } = {}) {
+  const [cards, words] = await Promise.all([listCards(), listWords()]);
+  const cardsByWord = groupCardsByWord(cards);
 
   const levels = [1, 2, 3, 4, 5];
+  const dist = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+  cards.forEach(c => {
+    if (dist[c.level] !== undefined) dist[c.level]++;
+  });
   const maxLevel = Math.max(1, ...levels.map(l => dist[l]));
-  const maxForecast = Math.max(1, ...forecast);
+
+  let masteredCount = 0;
+  let strugglingCount = 0;
+  let retiredCount = 0;
+  words.forEach(w => {
+    const wordCards = cardsByWord.get(w.id) || {};
+    if (isMastered(wordCards)) masteredCount++;
+    if (isStruggling(wordCards)) strugglingCount++;
+  });
+  cards.forEach(c => {
+    if (c.level === 7) retiredCount++;
+  });
 
   root.innerHTML = `
     <div class="screen">
-      <h2 class="screen-title-sm">Stats</h2>
+      <h2 class="screen-title-sm">Progress</h2>
 
-      <div class="stats-grid">
-        <div class="stat-tile stat-tile-highlight">
-          <div class="stat-n">${masteredMonth}</div>
-          <div class="stat-l">mastered in ${escapeHtml(monthName(today))}</div>
-        </div>
-        <div class="stat-tile">
-          <div class="stat-n">${counts.mastered + counts.retired}</div>
-          <div class="stat-l">mastered total</div>
-        </div>
-        <div class="stat-tile">
-          <div class="stat-n">${words.length}</div>
-          <div class="stat-l">words</div>
-        </div>
-        <div class="stat-tile">
-          <div class="stat-n">${counts.due}</div>
-          <div class="stat-l">due today</div>
-        </div>
-      </div>
-
-      <h2 class="screen-title-sm">Cards at each level</h2>
       <div class="level-bars">
-        ${levels.map(l => `<button type="button" class="level-bar" data-level="${l}" style="height:${Math.round((dist[l] / maxLevel) * 100)}%"></button>`).join('')}
+        ${levels.map(l => `<button type="button" class="level-bar" data-filter-level="${l}" style="height:${Math.round((dist[l] / maxLevel) * 100)}%"></button>`).join('')}
       </div>
       <div class="level-bar-labels">
         ${levels.map(l => `<span>${dist[l]}</span>`).join('')}
       </div>
 
-      <h2 class="screen-title-sm">Due over the next ${FORECAST_DAYS} days</h2>
-      <div class="forecast-bars">
-        ${forecast.map(n => `<div class="forecast-bar" style="height:${Math.max(4, Math.round((n / maxForecast) * 100))}%"></div>`).join('')}
+      <p class="progress-summary">${masteredCount} mastered &middot; ${retiredCount} retired &middot; ${words.length} words</p>
+
+      <div class="progress-filters">
+        <button type="button" class="level-tab" data-filter-mastered>Mastered (${masteredCount})</button>
+        <button type="button" class="level-tab" data-filter-struggling>Struggling (${strugglingCount})</button>
       </div>
     </div>
   `;
 
-  if (onLevelClick) {
-    root.querySelectorAll('.level-bar[data-level]').forEach(btn => {
-      btn.addEventListener('click', () => onLevelClick(Number(btn.dataset.level)));
+  if (onFilterClick) {
+    root.querySelectorAll('[data-filter-level]').forEach(btn => {
+      btn.addEventListener('click', () => onFilterClick({ type: 'level', level: Number(btn.dataset.filterLevel) }));
     });
+    root.querySelector('[data-filter-mastered]').addEventListener('click', () => onFilterClick({ type: 'mastered' }));
+    root.querySelector('[data-filter-struggling]').addEventListener('click', () => onFilterClick({ type: 'struggling' }));
   }
 }

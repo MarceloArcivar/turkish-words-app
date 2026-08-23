@@ -1,7 +1,9 @@
 import { listCards, listWords, getMeta } from '../db.js';
 import { dueCounts, todayString } from '../scheduler.js';
 import { renderStats } from './stats.js';
-import { renderAddEdit } from './words.js';
+import { renderWordList, renderDataPanel, requestEditWord } from './words.js';
+
+const BACKLOG_THRESHOLD = 10;
 
 function daysBetween(today, dateStr) {
   const [y1, m1, d1] = today.split('-').map(Number);
@@ -19,11 +21,16 @@ function findNextDue(cards, today) {
   return { date, count };
 }
 
+// The hero. One button, no journeys — see design-spec.md §6c for why
+// Practice stays a text link rather than a second button.
 async function todaySectionHtml() {
   const today = todayString();
   const cards = await listCards();
   const meta = await getMeta();
   const counts = dueCounts(cards, today, meta);
+
+  let countsHtml;
+  let primaryButtonHtml = '';
 
   if (counts.due === 0 && counts.newAvailable === 0) {
     const next = findNextDue(cards, today);
@@ -34,48 +41,67 @@ async function todaySectionHtml() {
       message +=
         diff === 1 ? ` ${next.count} ${word} due tomorrow.` : ` ${next.count} ${word} due in ${diff} days.`;
     }
-    return `
-      <div class="screen today-screen">
-        <h1 class="screen-title">Today</h1>
-        <p class="today-finished">${message}</p>
-        <a class="btn-quiet" href="#/practice">Practice</a>
-      </div>
-    `;
-  }
-
-  const parts = [];
-  if (counts.due > 0) parts.push(`<p class="today-count-line">${counts.due} due</p>`);
-  if (counts.newAvailable > 0) {
+    countsHtml = `<p class="today-finished">${message}</p>`;
+  } else if (counts.due === 0) {
     const word = counts.newAvailable === 1 ? 'word' : 'words';
-    parts.push(`<p class="today-count-line today-count-secondary">${counts.newAvailable} new ${word} waiting</p>`);
+    countsHtml = `<p class="today-finished">Nothing due today.</p>`;
+    primaryButtonHtml = `<a class="btn-primary" href="#/session">Learn ${counts.newAvailable} new ${word}</a>`;
+  } else {
+    const parts = [`<p class="today-count-line">${counts.due} due</p>`];
+    if (counts.due >= BACKLOG_THRESHOLD) {
+      parts.push(`<p class="today-count-line today-count-secondary">Big backlog — worth catching up before new words.</p>`);
+    } else if (counts.newAvailable > 0) {
+      const word = counts.newAvailable === 1 ? 'word' : 'words';
+      parts.push(`<p class="today-count-line today-count-secondary">${counts.newAvailable} new ${word} waiting</p>`);
+    }
+    countsHtml = `<div class="today-counts">${parts.join('')}</div>`;
+    primaryButtonHtml = `<a class="btn-primary" href="#/session">Start</a>`;
   }
 
   return `
     <div class="screen today-screen">
       <h1 class="screen-title">Today</h1>
-      <div class="today-counts">${parts.join('')}</div>
-      <a class="btn-primary" href="#/session">Start session</a>
+      ${countsHtml}
+      ${primaryButtonHtml}
       <a class="btn-quiet" href="#/practice">Practice</a>
     </div>
   `;
 }
 
 export async function renderHome(root) {
+  // No onboarding screen (BUILD-SPEC.md §8) — a brand-new, empty database
+  // opens straight into the add-word page instead of an empty dashboard.
   const words = await listWords();
+  if (words.length === 0) {
+    location.hash = '#/add';
+    return;
+  }
+
   root.innerHTML = `
     <div class="home-section">${await todaySectionHtml()}</div>
     <div class="home-section" id="home-stats"></div>
     <div class="home-section" id="home-words"></div>
+    <div class="home-section" id="home-data"></div>
   `;
-  const wordsController = await renderAddEdit(root.querySelector('#home-words'));
-  await renderStats(root.querySelector('#home-stats'), {
-    onLevelClick: level => wordsController.filterByLevel(level)
+
+  // Progress and Words cross-link: a Progress tap filters the Words list
+  // (the actual point of the single page). Data mutations (import/erase)
+  // need both of them refreshed afterwards.
+  const listController = await renderWordList(root.querySelector('#home-words'), {
+    onEditRequest: requestEditWord
   });
 
-  // No onboarding screen (BUILD-SPEC.md §8) — a brand-new, empty database
-  // opens straight into the add-word form instead of a collapsed disclosure.
-  if (words.length === 0) {
-    const details = root.querySelector('#add-edit-details');
-    if (details) details.open = true;
+  async function renderProgress() {
+    await renderStats(root.querySelector('#home-stats'), {
+      onFilterClick: filter => listController.setFilter(filter)
+    });
   }
+
+  await renderProgress();
+
+  await renderDataPanel(root.querySelector('#home-data'), {
+    onDataChanged: async () => {
+      await Promise.all([listController.reload(), renderProgress()]);
+    }
+  });
 }

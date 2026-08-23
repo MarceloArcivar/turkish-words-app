@@ -4,7 +4,6 @@ import {
   softDeleteWord,
   listWords,
   listCards,
-  getWord,
   getMeta,
   setMetaValue,
   exportBackupRows,
@@ -14,9 +13,12 @@ import {
   deleteAllData
 } from '../db.js';
 import { normalise } from '../matcher.js';
-import { LEVEL_NEW, LEVEL_MASTERED, LEVEL_RETIRED } from '../scheduler.js';
-import { firstAlt, escapeHtml } from './format.js';
+import { LEVEL_NEW, LEVEL_MASTERED } from '../scheduler.js';
+import { firstAlt, escapeHtml, groupCardsByWord } from './format.js';
 import { wordsToCsv, csvToRows, parseImportRow } from '../backup.js';
+
+const STALE_BACKUP_DAYS = 14;
+const PAGE_SIZE = 50;
 
 function miniLevelHtml(card) {
   if (!card || card.level >= LEVEL_MASTERED) {
@@ -41,214 +43,229 @@ function directionLabel(card) {
   return `Level ${card.level} &middot; due ${formatDueDate(card.due_at)}`;
 }
 
-export async function renderAddEdit(root) {
+// Set by requestEditWord() just before navigating to #/add, read once by
+// renderAddWordPage on the way in — the router only passes a root element,
+// not params, so this is the hand-off between the word list and the page.
+let pendingEditWord = null;
+
+export function requestEditWord(word) {
+  pendingEditWord = word;
+  location.hash = '#/add';
+}
+
+// A full-page route (like Session/Practice), not an inline panel — the
+// header's + button navigates here, and Save/Cancel are the only way back
+// to #/today. One word (or edit) per visit, not a bulk-entry queue.
+export async function renderAddWordPage(root) {
+  const editingWord = pendingEditWord;
+  pendingEditWord = null;
+
   root.innerHTML = `
-    <div class="screen">
-      <h2 class="screen-title-sm">Words</h2>
-
-      <details id="add-edit-details" class="disclosure">
-        <summary id="add-edit-summary" class="action-row action-row-arrow">Add a new word</summary>
-        <div class="disclosure-body">
-          <p id="dup-warning" class="warning" hidden></p>
-          <form id="word-form" class="word-form" novalidate>
-            <label class="field">
-              <span class="field-label">Turkish</span>
-              <input id="f-tr" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" required>
-              <span class="field-hint">Separate accepted alternatives with | — the first is canonical</span>
-            </label>
-            <label class="field">
-              <span class="field-label">English</span>
-              <input id="f-en" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" required>
-              <span class="field-hint">Separate accepted alternatives with | — the first is canonical</span>
-            </label>
-            <label class="field">
-              <span class="field-label">Example (optional)</span>
-              <input id="f-example" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
-            </label>
-            <label class="field">
-              <span class="field-label">Tags (optional)</span>
-              <input id="f-tags" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
-              <span class="field-hint">Comma-separated</span>
-            </label>
-            <div class="form-actions">
-              <button type="submit" class="btn-primary" id="f-save">Save</button>
-              <button type="button" class="btn-quiet" id="f-cancel" hidden>Cancel edit</button>
-              <span id="add-count" class="add-count" hidden></span>
-            </div>
-          </form>
-        </div>
-      </details>
-
-      <details id="words-list-details" class="disclosure">
-        <summary id="words-list-summary" class="action-row action-row-arrow">See your words &amp; levels</summary>
-        <div class="disclosure-body">
-          <input id="word-search" class="search-input" type="search" placeholder="Search words" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
-          <div id="level-tabs" class="level-tabs"></div>
-          <ul id="word-list" class="word-list"></ul>
-        </div>
-      </details>
-
-      <h2 class="screen-title-sm">Backup</h2>
-      <div class="backup-panel">
-        <button type="button" class="action-row action-row-arrow" id="backup-export">Download backup (.csv)</button>
-        <label class="action-row action-row-arrow backup-file-label">
-          Import from CSV
-          <input type="file" id="backup-file" accept=".csv,text/csv" class="file-input-visually-hidden">
+    <div class="screen add-word-screen">
+      <div class="add-word-top">
+        <button type="button" class="icon-close" id="add-word-close" aria-label="Cancel">&times;</button>
+        <h1 class="screen-title">${editingWord ? 'Edit word' : 'Add a new word'}</h1>
+      </div>
+      <form id="word-form" class="word-form" novalidate>
+        <label class="field">
+          <span class="field-label">Turkish</span>
+          <input id="f-tr" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" required>
+          <span class="field-hint">Separate accepted alternatives with | — the first is canonical</span>
         </label>
-        <p id="backup-hint" class="field-hint"></p>
-        <p id="import-status" class="field-hint" hidden></p>
-        <ul id="import-preview" class="import-preview" hidden></ul>
-        <button type="button" class="btn-primary" id="import-confirm" hidden>Import</button>
-      </div>
-
-      <h2 class="screen-title-sm">Danger zone</h2>
-      <div class="backup-panel">
-        <button type="button" class="btn-danger" id="delete-all">Delete all data</button>
-        <p class="field-hint">Permanently erases every word and all progress on this device. This cannot be undone — download a backup above first if you want to keep a copy.</p>
-      </div>
+        <label class="field">
+          <span class="field-label">English</span>
+          <input id="f-en" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" required>
+          <span class="field-hint">Separate accepted alternatives with | — the first is canonical</span>
+        </label>
+        <label class="field">
+          <span class="field-label">Example (optional)</span>
+          <input id="f-example" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+        </label>
+        <label class="field">
+          <span class="field-label">Tags (optional)</span>
+          <input id="f-tags" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+          <span class="field-hint">Comma-separated</span>
+        </label>
+        <div class="form-actions">
+          <button type="submit" class="btn-primary" id="f-save">${editingWord ? 'Save changes' : 'Save'}</button>
+          <button type="button" class="btn-quiet" id="f-cancel">Cancel</button>
+        </div>
+      </form>
     </div>
   `;
-
-  let editingId = null;
 
   const form = root.querySelector('#word-form');
   const trInput = root.querySelector('#f-tr');
   const enInput = root.querySelector('#f-en');
   const exampleInput = root.querySelector('#f-example');
   const tagsInput = root.querySelector('#f-tags');
-  const dupWarning = root.querySelector('#dup-warning');
-  const cancelBtn = root.querySelector('#f-cancel');
-  const saveBtn = root.querySelector('#f-save');
-  const addEditDetails = root.querySelector('#add-edit-details');
-  const addEditSummary = root.querySelector('#add-edit-summary');
-  const wordsListDetails = root.querySelector('#words-list-details');
-  const wordsListSummary = root.querySelector('#words-list-summary');
+
+  if (editingWord) {
+    trInput.value = editingWord.tr;
+    enInput.value = editingWord.en;
+    exampleInput.value = editingWord.example || '';
+    tagsInput.value = editingWord.tags || '';
+  }
+
+  function goBack() {
+    location.hash = '#/today';
+  }
+
+  root.querySelector('#add-word-close').addEventListener('click', goBack);
+  root.querySelector('#f-cancel').addEventListener('click', goBack);
+
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const tr = trInput.value.trim();
+    const en = enInput.value.trim();
+    const example = exampleInput.value.trim();
+    const tags = tagsInput.value.trim();
+    if (!tr || !en) return;
+
+    const words = await listWords();
+    const trKey = normalise(firstAlt(tr));
+    const duplicate = words.find(w => w.id !== editingWord?.id && normalise(firstAlt(w.tr)) === trKey);
+    if (duplicate && !confirm(`${firstAlt(tr)} already exists. Save anyway?`)) return;
+
+    if (editingWord) {
+      await updateWord(editingWord.id, { tr, en, example, tags });
+    } else {
+      await addWord({ tr, en, example, tags });
+    }
+    goBack();
+  });
+
+  trInput.focus();
+}
+
+// Search, then the list. Rows expand in place — the page position is the
+// user's context, and navigating to a detail route would lose it.
+export async function renderWordList(root, { onEditRequest } = {}) {
+  root.innerHTML = `
+    <div class="screen">
+      <h2 class="screen-title-sm">Words</h2>
+      <input id="word-search" class="search-input" type="search" placeholder="Search words" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+      <div id="active-filter"></div>
+      <ul id="word-list" class="word-list"></ul>
+    </div>
+  `;
+
   const list = root.querySelector('#word-list');
   const searchInput = root.querySelector('#word-search');
-  const levelTabs = root.querySelector('#level-tabs');
+  const activeFilterEl = root.querySelector('#active-filter');
 
   let allWords = [];
   let cardsByWord = new Map();
-  let activeLevel = null; // null = "All"; otherwise a Leitner level 0-7
+  let filter = null; // { type: 'level', level } | { type: 'mastered' } | { type: 'struggling' } | null
   let expandedId = null;
-  let sessionAddedCount = 0;
-  const addCountEl = root.querySelector('#add-count');
+  let showAll = false;
 
-  // The tab a word belongs to is its tr_to_en card's level — recognition
-  // always leads production (canIntroduce, scheduling-engine.md §7), so
-  // that's the direction that matches "how far along is this word" here.
   function wordLevel(word) {
     const card = (cardsByWord.get(word.id) || {}).tr_to_en;
     return card ? card.level : LEVEL_NEW;
   }
 
-  function levelTabLabel(level) {
-    if (level === LEVEL_NEW) return 'New';
-    if (level === LEVEL_MASTERED) return 'Mastered';
-    if (level === LEVEL_RETIRED) return 'Retired';
-    return String(level);
-  }
-
-  function resetForm() {
-    editingId = null;
-    form.reset();
-    dupWarning.hidden = true;
-    cancelBtn.hidden = true;
-    addEditSummary.textContent = 'Add a new word';
-    saveBtn.textContent = 'Save';
-  }
-
-  // Matches on either field, diacritic-insensitive — same normalise() the
-  // matcher uses, so searching "gormek" finds "görmek" (design-spec.md §7).
+  // Diacritic-insensitive on either field, via the matcher's own normalise()
+  // — so searching "gormek" finds "görmek" (design-spec.md §7).
   function matchesQuery(word, query) {
     if (!query) return true;
     return normalise(word.tr).includes(query) || normalise(word.en).includes(query);
   }
 
-  function renderLevelTabs() {
-    const counts = { all: allWords.length };
-    for (let l = LEVEL_NEW; l <= LEVEL_RETIRED; l++) counts[l] = 0;
-    allWords.forEach(w => {
-      counts[wordLevel(w)]++;
-    });
-
-    const tabs = [null, LEVEL_NEW, 1, 2, 3, 4, 5, LEVEL_MASTERED, LEVEL_RETIRED];
-    levelTabs.innerHTML = tabs
-      .map(level => {
-        const count = level === null ? counts.all : counts[level];
-        const label = level === null ? 'All' : levelTabLabel(level);
-        const active = activeLevel === level;
-        return `<button type="button" class="level-tab${active ? ' level-tab-active' : ''}" data-level="${level === null ? '' : level}">${label} (${count})</button>`;
-      })
-      .join('');
+  function matchesFilter(word) {
+    if (!filter) return true;
+    const cards = cardsByWord.get(word.id) || {};
+    if (filter.type === 'level') return wordLevel(word) === filter.level;
+    if (filter.type === 'mastered') return [cards.tr_to_en, cards.en_to_tr].some(c => c && c.level >= LEVEL_MASTERED);
+    if (filter.type === 'struggling') {
+      return [cards.tr_to_en, cards.en_to_tr].some(c => c && (c.wrong_count || 0) >= 3 && c.level <= 2);
+    }
+    return true;
   }
 
-  levelTabs.addEventListener('click', e => {
-    const btn = e.target.closest('button[data-level]');
-    if (!btn) return;
-    activeLevel = btn.dataset.level === '' ? null : Number(btn.dataset.level);
-    renderLevelTabs();
-    renderList();
-  });
+  function filterLabel() {
+    if (!filter) return '';
+    if (filter.type === 'level') return `Level ${filter.level}`;
+    if (filter.type === 'mastered') return 'Mastered';
+    return 'Struggling';
+  }
+
+  function renderActiveFilter() {
+    if (!filter) {
+      activeFilterEl.innerHTML = '';
+      return;
+    }
+    activeFilterEl.innerHTML = `<button type="button" class="filter-chip" id="clear-filter">${filterLabel()} &times;</button>`;
+    root.querySelector('#clear-filter').addEventListener('click', () => {
+      filter = null;
+      showAll = false;
+      renderActiveFilter();
+      renderList();
+    });
+  }
+
+  function renderRow(w) {
+    const wordCards = cardsByWord.get(w.id) || {};
+    const row = `
+      <li>
+        <button type="button" class="word-row" data-action="toggle" data-id="${w.id}">
+          <div class="word-row-text">
+            <span class="word-tr">${escapeHtml(firstAlt(w.tr))}</span>
+            <span class="word-en">${escapeHtml(firstAlt(w.en))}</span>
+          </div>
+          <div class="word-row-levels">
+            ${miniLevelHtml(wordCards.tr_to_en)}
+            ${miniLevelHtml(wordCards.en_to_tr)}
+          </div>
+        </button>
+      </li>`;
+    if (expandedId !== w.id) return row;
+
+    const correct = (wordCards.tr_to_en?.correct_count || 0) + (wordCards.en_to_tr?.correct_count || 0);
+    const wrong = (wordCards.tr_to_en?.wrong_count || 0) + (wordCards.en_to_tr?.wrong_count || 0);
+    const example = firstAlt(w.example);
+    return `${row}
+      <li class="word-detail" data-id="${w.id}">
+        ${example ? `<p class="word-detail-example">&ldquo;${escapeHtml(example)}&rdquo;</p>` : ''}
+        <div class="word-detail-row"><span>TR &rarr; EN</span><span>${directionLabel(wordCards.tr_to_en)}</span></div>
+        <div class="word-detail-row"><span>EN &rarr; TR</span><span>${directionLabel(wordCards.en_to_tr)}</span></div>
+        <div class="word-detail-row"><span>Answered</span><span>${correct} right &middot; ${wrong} wrong</span></div>
+        <div class="word-detail-actions">
+          <button type="button" class="link-btn" data-action="edit" data-id="${w.id}">Edit</button>
+          <button type="button" class="link-btn link-btn-danger" data-action="delete" data-id="${w.id}">Delete</button>
+        </div>
+      </li>`;
+  }
 
   function renderList() {
     const query = normalise(searchInput.value);
-    const filtered = allWords.filter(w => matchesQuery(w, query) && (activeLevel === null || wordLevel(w) === activeLevel));
+    const filtered = allWords.filter(w => matchesQuery(w, query) && matchesFilter(w));
+    const visible = showAll ? filtered : filtered.slice(0, PAGE_SIZE);
 
-    list.innerHTML =
-      filtered
-        .map(w => {
-          const wordCards = cardsByWord.get(w.id) || {};
-          const row = `
-        <li>
-          <button type="button" class="word-row" data-action="toggle" data-id="${w.id}">
-            <div class="word-row-text">
-              <span class="word-tr">${escapeHtml(firstAlt(w.tr))}</span>
-              <span class="word-en">${escapeHtml(firstAlt(w.en))}</span>
-            </div>
-            <div class="word-row-levels">
-              ${miniLevelHtml(wordCards.tr_to_en)}
-              ${miniLevelHtml(wordCards.en_to_tr)}
-            </div>
-          </button>
-        </li>`;
-          if (expandedId !== w.id) return row;
+    const rowsHtml = visible.map(renderRow).join('');
+    const emptyHtml = `<li class="word-list-empty">${query || filter ? 'No matches.' : 'No words yet.'}</li>`;
+    const showAllHtml =
+      !showAll && filtered.length > PAGE_SIZE
+        ? `<li class="word-list-more"><button type="button" id="show-all-words" class="link-btn">Show all ${filtered.length}</button></li>`
+        : '';
 
-          const correct = (wordCards.tr_to_en?.correct_count || 0) + (wordCards.en_to_tr?.correct_count || 0);
-          const wrong = (wordCards.tr_to_en?.wrong_count || 0) + (wordCards.en_to_tr?.wrong_count || 0);
-          const example = firstAlt(w.example);
-          return `${row}
-        <li class="word-detail" data-id="${w.id}">
-          ${example ? `<p class="word-detail-example">&ldquo;${escapeHtml(example)}&rdquo;</p>` : ''}
-          <div class="word-detail-row"><span>TR &rarr; EN</span><span>${directionLabel(wordCards.tr_to_en)}</span></div>
-          <div class="word-detail-row"><span>EN &rarr; TR</span><span>${directionLabel(wordCards.en_to_tr)}</span></div>
-          <div class="word-detail-row"><span>Answered</span><span>${correct} right &middot; ${wrong} wrong</span></div>
-          <div class="word-detail-actions">
-            <button type="button" class="link-btn" data-action="edit" data-id="${w.id}">Edit</button>
-            <button type="button" class="link-btn link-btn-danger" data-action="delete" data-id="${w.id}">Delete</button>
-          </div>
-        </li>`;
-        })
-        .join('') || `<li class="word-list-empty">${query || activeLevel !== null ? 'No matches.' : 'No words yet.'}</li>`;
+    list.innerHTML = (rowsHtml || emptyHtml) + showAllHtml;
+
+    const showAllBtn = root.querySelector('#show-all-words');
+    if (showAllBtn) showAllBtn.addEventListener('click', () => { showAll = true; renderList(); });
   }
 
   async function loadWords() {
     const [words, cards] = await Promise.all([listWords(), listCards()]);
     allWords = words;
-    cardsByWord = new Map();
-    cards.forEach(c => {
-      if (!cardsByWord.has(c.word_id)) cardsByWord.set(c.word_id, {});
-      cardsByWord.get(c.word_id)[c.direction] = c;
-    });
-    wordsListSummary.textContent = `See your words & levels (${allWords.length})`;
-    // Nothing to browse yet — open the form instead of an empty accordion,
-    // matching the no-onboarding intent in BUILD-SPEC.md §8.
-    if (allWords.length === 0) addEditDetails.open = true;
-    renderLevelTabs();
+    cardsByWord = groupCardsByWord(cards);
     renderList();
   }
 
-  searchInput.addEventListener('input', renderList);
+  searchInput.addEventListener('input', () => {
+    showAll = false;
+    renderList();
+  });
 
   list.addEventListener('click', async e => {
     const btn = e.target.closest('button[data-action]');
@@ -262,90 +279,100 @@ export async function renderAddEdit(root) {
     }
 
     if (btn.dataset.action === 'edit') {
-      const word = await getWord(id);
-      if (!word) return;
-      editingId = id;
-      trInput.value = word.tr;
-      enInput.value = word.en;
-      exampleInput.value = word.example || '';
-      tagsInput.value = word.tags || '';
-      addEditSummary.textContent = 'Edit word';
-      saveBtn.textContent = 'Save changes';
-      cancelBtn.hidden = false;
-      dupWarning.hidden = true;
-      addEditDetails.open = true;
+      const word = allWords.find(w => w.id === id);
+      if (!word || !onEditRequest) return;
       expandedId = null;
       renderList();
-      addEditDetails.scrollIntoView({ block: 'start', behavior: 'smooth' });
-      trInput.focus();
+      onEditRequest(word);
       return;
     }
 
     if (btn.dataset.action === 'delete') {
-      const word = await getWord(id);
+      const word = allWords.find(w => w.id === id);
       if (!word) return;
       if (!confirm(`Delete ${firstAlt(word.tr)}?`)) return;
       await softDeleteWord(id);
-      if (editingId === id) resetForm();
       if (expandedId === id) expandedId = null;
       await loadWords();
     }
   });
 
-  cancelBtn.addEventListener('click', resetForm);
+  await loadWords();
 
-  form.addEventListener('submit', async e => {
-    e.preventDefault();
-    const tr = trInput.value.trim();
-    const en = enInput.value.trim();
-    const example = exampleInput.value.trim();
-    const tags = tagsInput.value.trim();
-    if (!tr || !en) return;
-
-    const words = await listWords();
-    const trKey = normalise(firstAlt(tr));
-    const duplicate = words.find(w => w.id !== editingId && normalise(firstAlt(w.tr)) === trKey);
-
-    const wasAdd = !editingId;
-    if (editingId) {
-      await updateWord(editingId, { tr, en, example, tags });
-    } else {
-      await addWord({ tr, en, example, tags });
+  return {
+    async reload() {
+      await loadWords();
+    },
+    setFilter(f) {
+      filter = f;
+      showAll = false;
+      renderActiveFilter();
+      renderList();
+      root.scrollIntoView({ block: 'start', behavior: 'smooth' });
     }
+  };
+}
 
-    resetForm();
+// A quiet section at the bottom: export, import, erase — in increasing
+// order of danger. No cloud copy exists (CLAUDE.md — single device, no
+// server), so this CSV is the only backup there is, and erasing is
+// permanent everywhere it applies, i.e. here.
+export async function renderDataPanel(root, { onDataChanged } = {}) {
+  root.innerHTML = `
+    <div class="screen data-screen">
+      <h2 class="screen-title-sm">Data</h2>
 
-    if (wasAdd) {
-      sessionAddedCount++;
-      addCountEl.hidden = false;
-      addCountEl.textContent = `${sessionAddedCount} added`;
-    }
+      <button type="button" class="data-action" id="backup-export">Export CSV</button>
+      <p id="backup-hint" class="field-hint"></p>
 
-    if (duplicate) {
-      dupWarning.hidden = false;
-      dupWarning.textContent = `${firstAlt(tr)} already exists — saved anyway.`;
-    }
+      <label class="data-action data-file-label">
+        Import CSV
+        <input type="file" id="backup-file" accept=".csv,text/csv" class="file-input-visually-hidden">
+      </label>
+      <div id="import-panel" class="inline-panel" hidden>
+        <p id="import-status" class="field-hint"></p>
+        <label id="restore-progress-row" class="cbx-row" hidden>
+          <input type="checkbox" id="restore-progress">
+          <span>Level columns found. Restore progress?</span>
+        </label>
+        <div class="form-actions">
+          <button type="button" class="btn-primary" id="import-confirm">Import</button>
+          <button type="button" class="btn-quiet" id="import-cancel">Cancel</button>
+        </div>
+      </div>
 
-    await loadWords();
-  });
-
-  // --- Backup: export the whole dataset (content + Leitner progress) as a
-  // CSV file, and re-import it later — either to restore after data loss or
-  // to bulk-add new words in the same format.
+      <button type="button" class="data-action data-danger" id="erase-toggle">Erase everything</button>
+      <div id="erase-panel" class="danger-panel" hidden>
+        <p>This deletes every word and all progress on this device. This cannot be undone.</p>
+        <button type="button" class="btn-quiet" id="erase-export">Export a backup first</button>
+        <label class="field">
+          <span class="field-label">Type DELETE to confirm</span>
+          <input id="erase-confirm-input" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+        </label>
+        <div class="form-actions">
+          <button type="button" class="btn-danger" id="erase-confirm" disabled>Erase everything</button>
+          <button type="button" class="btn-quiet" id="erase-cancel">Cancel</button>
+        </div>
+      </div>
+    </div>
+  `;
 
   const exportBtn = root.querySelector('#backup-export');
-  const fileInput = root.querySelector('#backup-file');
   const backupHint = root.querySelector('#backup-hint');
+  const fileInput = root.querySelector('#backup-file');
+  const importPanel = root.querySelector('#import-panel');
   const importStatus = root.querySelector('#import-status');
-  const importPreview = root.querySelector('#import-preview');
+  const restoreRow = root.querySelector('#restore-progress-row');
+  const restoreCheckbox = root.querySelector('#restore-progress');
   const importConfirmBtn = root.querySelector('#import-confirm');
-  const deleteAllBtn = root.querySelector('#delete-all');
+  const importCancelBtn = root.querySelector('#import-cancel');
 
-  let pendingImport = []; // [{ row, existing, decision: 'add'|'skip'|'overwrite' }]
-
-  // There's no server copy of this data — CLAUDE.md non-negotiable 5 asks
-  // for a gentle, non-nagging nudge rather than silence.
-  const STALE_BACKUP_DAYS = 14;
+  const eraseToggleBtn = root.querySelector('#erase-toggle');
+  const erasePanel = root.querySelector('#erase-panel');
+  const eraseExportBtn = root.querySelector('#erase-export');
+  const eraseInput = root.querySelector('#erase-confirm-input');
+  const eraseConfirmBtn = root.querySelector('#erase-confirm');
+  const eraseCancelBtn = root.querySelector('#erase-cancel');
 
   async function refreshBackupHint() {
     const meta = await getMeta();
@@ -364,133 +391,126 @@ export async function renderAddEdit(root) {
     backupHint.classList.toggle('warning-text', stale);
   }
 
-  exportBtn.addEventListener('click', async () => {
+  async function exportCsv() {
     const rows = await exportBackupRows();
     const csv = wordsToCsv(rows);
     const blob = new Blob([csv], { type: 'text/csv' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `turkish-words-backup-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `turkish-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
     await setMetaValue('last_backup_at', new Date().toISOString());
     await refreshBackupHint();
-  });
-
-  // Full, permanent wipe — the escape hatch for someone who wants to start
-  // over. Two confirmations because there is no undo and no cloud copy.
-  deleteAllBtn.addEventListener('click', async () => {
-    const count = allWords.length;
-    if (count === 0) return;
-    const proceed = confirm(
-      `Delete all ${count} word${count === 1 ? '' : 's'} and every bit of progress? This cannot be undone.`
-    );
-    if (!proceed) return;
-    const typed = prompt('Type DELETE to confirm.');
-    if (typed !== 'DELETE') return;
-
-    await deleteAllData();
-    resetForm();
-    activeLevel = null;
-    await loadWords();
-    await refreshBackupHint();
-  });
-
-  function renderImportPreview() {
-    if (pendingImport.length === 0) {
-      importPreview.hidden = true;
-      importConfirmBtn.hidden = true;
-      return;
-    }
-    importPreview.hidden = false;
-    importConfirmBtn.hidden = false;
-    const toImport = pendingImport.filter(p => p.decision !== 'skip').length;
-    importConfirmBtn.textContent = `Import ${toImport} word${toImport === 1 ? '' : 's'}`;
-
-    importPreview.innerHTML = pendingImport
-      .map((p, i) => {
-        const label = `${escapeHtml(firstAlt(p.row.tr))} — ${escapeHtml(firstAlt(p.row.en))}`;
-        if (!p.existing) {
-          return `<li class="import-row"><span>${label}</span><span class="badge badge-new">New</span></li>`;
-        }
-        return `
-          <li class="import-row">
-            <span>${label}</span>
-            <span class="import-row-actions">
-              <button type="button" class="link-btn${p.decision === 'skip' ? ' import-choice-active' : ''}" data-action="skip" data-i="${i}">Skip</button>
-              <button type="button" class="link-btn${p.decision === 'overwrite' ? ' import-choice-active' : ''}" data-action="overwrite" data-i="${i}">Overwrite</button>
-            </span>
-          </li>`;
-      })
-      .join('');
   }
 
-  importPreview.addEventListener('click', e => {
-    const btn = e.target.closest('button[data-action]');
-    if (!btn) return;
-    const i = Number(btn.dataset.i);
-    pendingImport[i].decision = btn.dataset.action;
-    renderImportPreview();
-  });
+  exportBtn.addEventListener('click', exportCsv);
+  eraseExportBtn.addEventListener('click', exportCsv);
 
+  let pendingValid = []; // [{ line, row, existing }]
+  let pendingMalformed = []; // [line, ...]
+
+  function updateImportConfirmState() {
+    const restore = restoreCheckbox.checked;
+    const newCount = pendingValid.filter(p => !p.existing).length;
+    const dupCount = pendingValid.filter(p => p.existing).length;
+    const total = restore ? newCount + dupCount : newCount;
+    importConfirmBtn.textContent = `Import ${total} word${total === 1 ? '' : 's'}`;
+    importConfirmBtn.disabled = total === 0;
+  }
+
+  restoreCheckbox.addEventListener('change', updateImportConfirmState);
+
+  function closeImportPanel() {
+    importPanel.hidden = true;
+    pendingValid = [];
+    pendingMalformed = [];
+    fileInput.value = '';
+  }
+
+  importCancelBtn.addEventListener('click', closeImportPanel);
+
+  // Never import silently — everything below is preview only until Import
+  // is tapped. Matching is on normalised Turkish (findWordByTr).
   fileInput.addEventListener('change', async () => {
     const file = fileInput.files[0];
-    fileInput.value = '';
     if (!file) return;
 
     const text = await file.text();
-    const rows = csvToRows(text).map(parseImportRow).filter(r => r.tr && r.en);
+    const parsedRows = csvToRows(text);
+    pendingValid = [];
+    pendingMalformed = [];
 
-    if (rows.length === 0) {
-      importStatus.hidden = false;
-      importStatus.textContent = 'No valid rows found in that file.';
-      pendingImport = [];
-      renderImportPreview();
-      return;
-    }
-
-    pendingImport = [];
-    for (const row of rows) {
-      const existing = await findWordByTr(row.tr);
-      pendingImport.push({ row, existing, decision: existing ? 'skip' : 'add' });
-    }
-
-    importStatus.hidden = false;
-    const dupCount = pendingImport.filter(p => p.existing).length;
-    importStatus.textContent = dupCount
-      ? `${rows.length} rows read — ${dupCount} already exist. Choose skip or overwrite for each.`
-      : `${rows.length} new words ready to import.`;
-
-    renderImportPreview();
-  });
-
-  importConfirmBtn.addEventListener('click', async () => {
-    for (const p of pendingImport) {
-      if (p.decision === 'skip') continue;
-      if (p.decision === 'overwrite' && p.existing) {
-        await overwriteWordWithImportRow(p.existing.id, p.row);
-      } else {
-        await importNewWord(p.row);
+    for (const { line, row } of parsedRows) {
+      const parsed = parseImportRow(row);
+      if (!parsed.tr || !parsed.en) {
+        pendingMalformed.push(line);
+        continue;
       }
+      const existing = await findWordByTr(parsed.tr);
+      pendingValid.push({ line, row: parsed, existing });
     }
-    pendingImport = [];
-    importStatus.hidden = true;
-    renderImportPreview();
-    await loadWords();
+
+    importPanel.hidden = false;
+    const newCount = pendingValid.filter(p => !p.existing).length;
+    const dupCount = pendingValid.filter(p => p.existing).length;
+    const hasLevelColumns = pendingValid.some(p => p.row.levelTrToEn !== null || p.row.levelEnToTr !== null);
+
+    const lines = [`Found ${parsedRows.length} row${parsedRows.length === 1 ? '' : 's'}.`, `${newCount} new word${newCount === 1 ? '' : 's'}.`];
+    if (dupCount) lines.push(`${dupCount} already exist${dupCount === 1 ? 's' : ''} — will be skipped.`);
+    if (pendingMalformed.length) {
+      lines.push(
+        `${pendingMalformed.length} row${pendingMalformed.length === 1 ? '' : 's'} malformed — line${pendingMalformed.length === 1 ? '' : 's'} ${pendingMalformed.join(', ')}.`
+      );
+    }
+    importStatus.innerHTML = lines.map(escapeHtml).join('<br>');
+
+    restoreRow.hidden = !hasLevelColumns;
+    restoreCheckbox.checked = false;
+    updateImportConfirmState();
   });
 
-  await loadWords();
-  await refreshBackupHint();
-  trInput.focus();
-
-  return {
-    filterByLevel(level) {
-      activeLevel = level;
-      wordsListDetails.open = true;
-      renderLevelTabs();
-      renderList();
-      wordsListDetails.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  // The checkbox is off by default: the normal case is adding vocabulary,
+  // where imported levels would be wrong for a fresh study rotation. On,
+  // it's the restore path, which also overwrites the existing matches.
+  importConfirmBtn.addEventListener('click', async () => {
+    const restore = restoreCheckbox.checked;
+    for (const p of pendingValid) {
+      if (p.existing) {
+        if (restore) await overwriteWordWithImportRow(p.existing.id, p.row);
+        continue;
+      }
+      await importNewWord(restore ? p.row : { tr: p.row.tr, en: p.row.en, example: p.row.example, tags: p.row.tags });
     }
-  };
+    closeImportPanel();
+    if (onDataChanged) await onDataChanged();
+  });
+
+  // Erasing is a tombstone-free full wipe (deleteAllData, db.js) — there's
+  // no other device for a soft delete to protect against here, so a typed
+  // confirmation is the only safeguard against a mis-tap at the bottom of
+  // a long scroll.
+  eraseToggleBtn.addEventListener('click', () => {
+    erasePanel.hidden = !erasePanel.hidden;
+    eraseInput.value = '';
+    eraseConfirmBtn.disabled = true;
+  });
+
+  eraseCancelBtn.addEventListener('click', () => {
+    erasePanel.hidden = true;
+  });
+
+  eraseInput.addEventListener('input', () => {
+    eraseConfirmBtn.disabled = eraseInput.value !== 'DELETE';
+  });
+
+  eraseConfirmBtn.addEventListener('click', async () => {
+    await deleteAllData();
+    erasePanel.hidden = true;
+    await refreshBackupHint();
+    if (onDataChanged) await onDataChanged();
+  });
+
+  await refreshBackupHint();
 }

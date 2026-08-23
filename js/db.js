@@ -146,28 +146,33 @@ export async function findWordByTr(tr) {
   return words.find(w => trKey(w.tr) === key) || null;
 }
 
-function cardProgress(level, due_at) {
+function cardProgress(level, due_at, mastered_at) {
   if (level === null || level === undefined) return {};
   return {
     level,
     due_at: due_at || null,
+    mastered_at: mastered_at || null,
     updated_at: nowIso()
   };
 }
 
 // Adds a brand-new word, applying any level/due_at carried in the import
 // row (a restored backup) instead of always starting both cards at level 0.
-export async function importNewWord({ tr, en, example, tags, levelTrToEn, dueTrToEn, levelEnToTr, dueEnToTr }) {
+export async function importNewWord({
+  tr, en, example, tags,
+  levelTrToEn, dueTrToEn, masteredAtTrToEn,
+  levelEnToTr, dueEnToTr, masteredAtEnToTr
+}) {
   const word = await addWord({ tr, en, example, tags });
   const cards = await getCardsForWord(word.id);
   const trCard = cards.find(c => c.direction === 'tr_to_en');
   const enCard = cards.find(c => c.direction === 'en_to_tr');
   await Promise.all([
     levelTrToEn !== null && levelTrToEn !== undefined
-      ? db.cards.update(trCard.id, cardProgress(levelTrToEn, dueTrToEn))
+      ? db.cards.update(trCard.id, cardProgress(levelTrToEn, dueTrToEn, masteredAtTrToEn))
       : Promise.resolve(),
     levelEnToTr !== null && levelEnToTr !== undefined
-      ? db.cards.update(enCard.id, cardProgress(levelEnToTr, dueEnToTr))
+      ? db.cards.update(enCard.id, cardProgress(levelEnToTr, dueEnToTr, masteredAtEnToTr))
       : Promise.resolve()
   ]);
   return word;
@@ -176,17 +181,21 @@ export async function importNewWord({ tr, en, example, tags, levelTrToEn, dueTrT
 // Overwrites an existing word's content and, when the import row carries
 // progress, its cards' level/due_at — the "replace" side of the duplicate
 // prompt during a bulk import.
-export async function overwriteWordWithImportRow(existingId, { tr, en, example, tags, levelTrToEn, dueTrToEn, levelEnToTr, dueEnToTr }) {
+export async function overwriteWordWithImportRow(existingId, {
+  tr, en, example, tags,
+  levelTrToEn, dueTrToEn, masteredAtTrToEn,
+  levelEnToTr, dueEnToTr, masteredAtEnToTr
+}) {
   await updateWord(existingId, { tr, en, example, tags });
   const cards = await getCardsForWord(existingId);
   const trCard = cards.find(c => c.direction === 'tr_to_en');
   const enCard = cards.find(c => c.direction === 'en_to_tr');
   await Promise.all([
     levelTrToEn !== null && levelTrToEn !== undefined
-      ? db.cards.update(trCard.id, cardProgress(levelTrToEn, dueTrToEn))
+      ? db.cards.update(trCard.id, cardProgress(levelTrToEn, dueTrToEn, masteredAtTrToEn))
       : Promise.resolve(),
     levelEnToTr !== null && levelEnToTr !== undefined
-      ? db.cards.update(enCard.id, cardProgress(levelEnToTr, dueEnToTr))
+      ? db.cards.update(enCard.id, cardProgress(levelEnToTr, dueEnToTr, masteredAtEnToTr))
       : Promise.resolve()
   ]);
 }
