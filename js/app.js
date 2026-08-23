@@ -22,8 +22,10 @@ async function render() {
   const handler = routes[path] || renderHome;
   // Session, practice and add-word are deliberately full-page and free of
   // navigation (design-spec.md §6) — the header only makes sense on the
-  // combined page.
-  header.hidden = path !== '/today';
+  // combined page. An unknown hash (e.g. a stale bookmark to a route that
+  // no longer exists) falls back to renderHome, so it must show the header
+  // too — keying this off the resolved handler, not the raw path string.
+  header.hidden = handler !== renderHome;
   await handler(root);
 }
 
