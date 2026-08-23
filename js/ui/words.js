@@ -30,6 +30,17 @@ function miniLevelHtml(card) {
   `;
 }
 
+function formatDueDate(dateStr) {
+  return new Date(`${dateStr}T00:00:00`).toLocaleDateString('en', { day: 'numeric', month: 'short' });
+}
+
+function directionLabel(card) {
+  if (!card) return 'Not started';
+  if (card.level >= LEVEL_MASTERED) return 'Mastered';
+  if (!card.due_at) return `Level ${card.level}`;
+  return `Level ${card.level} &middot; due ${formatDueDate(card.due_at)}`;
+}
+
 export async function renderAddEdit(root) {
   root.innerHTML = `
     <div class="screen">
@@ -62,6 +73,7 @@ export async function renderAddEdit(root) {
             <div class="form-actions">
               <button type="submit" class="btn-primary" id="f-save">Save</button>
               <button type="button" class="btn-quiet" id="f-cancel" hidden>Cancel edit</button>
+              <span id="add-count" class="add-count" hidden></span>
             </div>
           </form>
         </div>
@@ -118,6 +130,9 @@ export async function renderAddEdit(root) {
   let allWords = [];
   let cardsByWord = new Map();
   let activeLevel = null; // null = "All"; otherwise a Leitner level 0-7
+  let expandedId = null;
+  let sessionAddedCount = 0;
+  const addCountEl = root.querySelector('#add-count');
 
   // The tab a word belongs to is its tr_to_en card's level — recognition
   // always leads production (canIntroduce, scheduling-engine.md §7), so
@@ -184,17 +199,31 @@ export async function renderAddEdit(root) {
       filtered
         .map(w => {
           const wordCards = cardsByWord.get(w.id) || {};
-          return `
-        <li class="word-row" data-id="${w.id}">
-          <div class="word-row-text">
-            <span class="word-tr">${escapeHtml(firstAlt(w.tr))}</span>
-            <span class="word-en">${escapeHtml(firstAlt(w.en))}</span>
-          </div>
-          <div class="word-row-levels">
-            ${miniLevelHtml(wordCards.tr_to_en)}
-            ${miniLevelHtml(wordCards.en_to_tr)}
-          </div>
-          <div class="word-row-actions">
+          const row = `
+        <li>
+          <button type="button" class="word-row" data-action="toggle" data-id="${w.id}">
+            <div class="word-row-text">
+              <span class="word-tr">${escapeHtml(firstAlt(w.tr))}</span>
+              <span class="word-en">${escapeHtml(firstAlt(w.en))}</span>
+            </div>
+            <div class="word-row-levels">
+              ${miniLevelHtml(wordCards.tr_to_en)}
+              ${miniLevelHtml(wordCards.en_to_tr)}
+            </div>
+          </button>
+        </li>`;
+          if (expandedId !== w.id) return row;
+
+          const correct = (wordCards.tr_to_en?.correct_count || 0) + (wordCards.en_to_tr?.correct_count || 0);
+          const wrong = (wordCards.tr_to_en?.wrong_count || 0) + (wordCards.en_to_tr?.wrong_count || 0);
+          const example = firstAlt(w.example);
+          return `${row}
+        <li class="word-detail" data-id="${w.id}">
+          ${example ? `<p class="word-detail-example">&ldquo;${escapeHtml(example)}&rdquo;</p>` : ''}
+          <div class="word-detail-row"><span>TR &rarr; EN</span><span>${directionLabel(wordCards.tr_to_en)}</span></div>
+          <div class="word-detail-row"><span>EN &rarr; TR</span><span>${directionLabel(wordCards.en_to_tr)}</span></div>
+          <div class="word-detail-row"><span>Answered</span><span>${correct} right &middot; ${wrong} wrong</span></div>
+          <div class="word-detail-actions">
             <button type="button" class="link-btn" data-action="edit" data-id="${w.id}">Edit</button>
             <button type="button" class="link-btn link-btn-danger" data-action="delete" data-id="${w.id}">Delete</button>
           </div>
@@ -226,6 +255,12 @@ export async function renderAddEdit(root) {
     if (!btn) return;
     const id = btn.dataset.id;
 
+    if (btn.dataset.action === 'toggle') {
+      expandedId = expandedId === id ? null : id;
+      renderList();
+      return;
+    }
+
     if (btn.dataset.action === 'edit') {
       const word = await getWord(id);
       if (!word) return;
@@ -239,6 +274,8 @@ export async function renderAddEdit(root) {
       cancelBtn.hidden = false;
       dupWarning.hidden = true;
       addEditDetails.open = true;
+      expandedId = null;
+      renderList();
       addEditDetails.scrollIntoView({ block: 'start', behavior: 'smooth' });
       trInput.focus();
       return;
@@ -250,6 +287,7 @@ export async function renderAddEdit(root) {
       if (!confirm(`Delete ${firstAlt(word.tr)}?`)) return;
       await softDeleteWord(id);
       if (editingId === id) resetForm();
+      if (expandedId === id) expandedId = null;
       await loadWords();
     }
   });
@@ -268,6 +306,7 @@ export async function renderAddEdit(root) {
     const trKey = normalise(firstAlt(tr));
     const duplicate = words.find(w => w.id !== editingId && normalise(firstAlt(w.tr)) === trKey);
 
+    const wasAdd = !editingId;
     if (editingId) {
       await updateWord(editingId, { tr, en, example, tags });
     } else {
@@ -275,6 +314,12 @@ export async function renderAddEdit(root) {
     }
 
     resetForm();
+
+    if (wasAdd) {
+      sessionAddedCount++;
+      addCountEl.hidden = false;
+      addCountEl.textContent = `${sessionAddedCount} added`;
+    }
 
     if (duplicate) {
       dupWarning.hidden = false;
@@ -438,4 +483,14 @@ export async function renderAddEdit(root) {
   await loadWords();
   await refreshBackupHint();
   trInput.focus();
+
+  return {
+    filterByLevel(level) {
+      activeLevel = level;
+      wordsListDetails.open = true;
+      renderLevelTabs();
+      renderList();
+      wordsListDetails.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }
+  };
 }

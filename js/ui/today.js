@@ -67,10 +67,10 @@ export async function renderHome(root) {
     <div class="home-section" id="home-stats"></div>
     <div class="home-section" id="home-words"></div>
   `;
-  await Promise.all([
-    renderStats(root.querySelector('#home-stats')),
-    renderAddEdit(root.querySelector('#home-words'))
-  ]);
+  const wordsController = await renderAddEdit(root.querySelector('#home-words'));
+  await renderStats(root.querySelector('#home-stats'), {
+    onLevelClick: level => wordsController.filterByLevel(level)
+  });
 
   // No onboarding screen (BUILD-SPEC.md §8) — a brand-new, empty database
   // opens straight into the add-word form instead of a collapsed disclosure.

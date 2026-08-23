@@ -8,7 +8,7 @@ function monthName(today) {
   return new Date(`${today}T00:00:00`).toLocaleDateString('en', { month: 'long' });
 }
 
-export async function renderStats(root) {
+export async function renderStats(root, { onLevelClick } = {}) {
   const today = todayString();
   const [cards, words, meta] = await Promise.all([listCards(), listWords(), getMeta()]);
 
@@ -46,7 +46,7 @@ export async function renderStats(root) {
 
       <h2 class="screen-title-sm">Cards at each level</h2>
       <div class="level-bars">
-        ${levels.map(l => `<div class="level-bar" style="height:${Math.round((dist[l] / maxLevel) * 100)}%"></div>`).join('')}
+        ${levels.map(l => `<button type="button" class="level-bar" data-level="${l}" style="height:${Math.round((dist[l] / maxLevel) * 100)}%"></button>`).join('')}
       </div>
       <div class="level-bar-labels">
         ${levels.map(l => `<span>${dist[l]}</span>`).join('')}
@@ -58,4 +58,10 @@ export async function renderStats(root) {
       </div>
     </div>
   `;
+
+  if (onLevelClick) {
+    root.querySelectorAll('.level-bar[data-level]').forEach(btn => {
+      btn.addEventListener('click', () => onLevelClick(Number(btn.dataset.level)));
+    });
+  }
 }

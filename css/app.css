@@ -191,6 +191,12 @@ body {
   margin-top: var(--s-2);
 }
 
+.add-count {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--turquoise);
+}
+
 .btn-primary {
   display: inline-flex;
   align-items: center;
@@ -288,8 +294,16 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: var(--s-3);
+  width: 100%;
   padding: var(--s-3) 0;
   border-bottom: 1px solid var(--line);
+  font-family: inherit;
+  background: none;
+  border-left: none;
+  border-right: none;
+  border-top: none;
+  text-align: left;
+  cursor: pointer;
 }
 
 .word-row-text {
@@ -340,10 +354,33 @@ body {
   line-height: 8px;
 }
 
-.word-row-actions {
+.word-detail {
+  background: var(--surface);
+  border: 1px solid var(--cobalt);
+  border-radius: var(--r-md);
+  padding: var(--s-3) var(--s-4);
+  margin: var(--s-1) 0 var(--s-3);
+}
+
+.word-detail-example {
+  font-size: 13px;
+  font-style: italic;
+  color: var(--ink-faint);
+  margin: 0 0 var(--s-2);
+}
+
+.word-detail-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--ink-soft);
+  padding: 3px 0;
+}
+
+.word-detail-actions {
   display: flex;
   gap: var(--s-3);
-  flex-shrink: 0;
+  margin-top: var(--s-3);
 }
 
 .link-btn {
@@ -474,6 +511,18 @@ body {
   min-height: 2px;
   background: var(--cobalt);
   border-radius: var(--r-sm) var(--r-sm) 0 0;
+}
+
+.level-bar {
+  border: none;
+  margin: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+.level-bar:focus-visible {
+  outline: 2px solid var(--cobalt);
+  outline-offset: 2px;
 }
 
 .level-bar-labels {
