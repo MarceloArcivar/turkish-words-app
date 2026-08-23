@@ -77,6 +77,56 @@ body {
   padding: var(--s-5) var(--s-4) var(--s-8);
 }
 
+/* Wide screens (Mac browser window, not the phone this app is built for):
+   Today stays a full-width row, then Progress+Data form a left rail next
+   to Words instead of everything stacking. Scoped to :has(.home-section)
+   so it never touches the Session/Practice/Add-word full-page routes,
+   which stay a centered ~480px card at any width — see js/ui/words.js for
+   the matching JS breakpoint that auto-opens the Words list here. */
+@media (min-width: 860px) {
+  .app-header-inner {
+    max-width: 960px;
+  }
+
+  #app:has(.home-section) {
+    max-width: 960px;
+    display: grid;
+    grid-template-columns: 300px 1fr;
+    column-gap: var(--s-6);
+  }
+
+  #app:has(.home-section) > .home-section:first-child {
+    grid-column: 1 / -1;
+    margin-bottom: var(--s-6);
+    padding-bottom: var(--s-5);
+    border-bottom: 1px solid var(--line);
+  }
+
+  #home-stats {
+    grid-column: 1;
+    grid-row: 2;
+    margin-top: 0;
+    padding-top: 0;
+    border-top: none;
+  }
+
+  #home-data {
+    grid-column: 1;
+    grid-row: 3;
+    margin-top: var(--s-6);
+    padding-top: 0;
+    border-top: none;
+  }
+
+  #home-words {
+    grid-column: 2;
+    grid-row: 2 / 4;
+    margin-top: 0;
+    padding-top: 0;
+    border-top: none;
+  }
+}
+
 .home-section + .home-section {
   margin-top: var(--s-7);
   padding-top: var(--s-6);

@@ -160,6 +160,13 @@ export async function renderWordList(root, { onEditRequest } = {}) {
   const searchInput = root.querySelector('#word-search');
   const activeFilterEl = root.querySelector('#active-filter');
 
+  // Matches the @media (min-width: 860px) breakpoint in css/app.css, where
+  // Words becomes a tall right-hand column next to Progress+Data — leaving
+  // it collapsed there would just be an empty column under one button.
+  if (window.matchMedia('(min-width: 860px)').matches) {
+    details.open = true;
+  }
+
   let allWords = [];
   let cardsByWord = new Map();
   let filter = null; // { type: 'level', level } | { type: 'mastered' } | { type: 'struggling' } | null
