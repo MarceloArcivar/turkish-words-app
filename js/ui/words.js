@@ -33,7 +33,7 @@ function miniLevelHtml(card) {
 export async function renderAddEdit(root) {
   root.innerHTML = `
     <div class="screen">
-      <h1 class="screen-title">Words</h1>
+      <h2 class="screen-title-sm">Words</h2>
 
       <details id="add-edit-details" class="disclosure">
         <summary id="add-edit-summary" class="action-row action-row-arrow">Add a new word</summary>

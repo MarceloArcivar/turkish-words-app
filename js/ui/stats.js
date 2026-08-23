@@ -23,7 +23,7 @@ export async function renderStats(root) {
 
   root.innerHTML = `
     <div class="screen">
-      <h1 class="screen-title">Stats</h1>
+      <h2 class="screen-title-sm">Stats</h2>
 
       <div class="stats-grid">
         <div class="stat-tile stat-tile-highlight">

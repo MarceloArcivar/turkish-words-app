@@ -1,5 +1,7 @@
-import { listCards, getMeta } from '../db.js';
+import { listCards, listWords, getMeta } from '../db.js';
 import { dueCounts, todayString } from '../scheduler.js';
+import { renderStats } from './stats.js';
+import { renderAddEdit } from './words.js';
 
 function daysBetween(today, dateStr) {
   const [y1, m1, d1] = today.split('-').map(Number);
@@ -17,7 +19,7 @@ function findNextDue(cards, today) {
   return { date, count };
 }
 
-export async function renderToday(root) {
+async function todaySectionHtml() {
   const today = todayString();
   const cards = await listCards();
   const meta = await getMeta();
@@ -32,15 +34,13 @@ export async function renderToday(root) {
       message +=
         diff === 1 ? ` ${next.count} ${word} due tomorrow.` : ` ${next.count} ${word} due in ${diff} days.`;
     }
-    root.innerHTML = `
+    return `
       <div class="screen today-screen">
         <h1 class="screen-title">Today</h1>
         <p class="today-finished">${message}</p>
-        <a class="btn-primary" href="#/words">Add words</a>
         <a class="btn-quiet" href="#/practice">Practice</a>
       </div>
     `;
-    return;
   }
 
   const parts = [];
@@ -50,7 +50,7 @@ export async function renderToday(root) {
     parts.push(`<p class="today-count-line today-count-secondary">${counts.newAvailable} new ${word} waiting</p>`);
   }
 
-  root.innerHTML = `
+  return `
     <div class="screen today-screen">
       <h1 class="screen-title">Today</h1>
       <div class="today-counts">${parts.join('')}</div>
@@ -58,4 +58,24 @@ export async function renderToday(root) {
       <a class="btn-quiet" href="#/practice">Practice</a>
     </div>
   `;
+}
+
+export async function renderHome(root) {
+  const words = await listWords();
+  root.innerHTML = `
+    <div class="home-section">${await todaySectionHtml()}</div>
+    <div class="home-section" id="home-stats"></div>
+    <div class="home-section" id="home-words"></div>
+  `;
+  await Promise.all([
+    renderStats(root.querySelector('#home-stats')),
+    renderAddEdit(root.querySelector('#home-words'))
+  ]);
+
+  // No onboarding screen (BUILD-SPEC.md §8) — a brand-new, empty database
+  // opens straight into the add-word form instead of a collapsed disclosure.
+  if (words.length === 0) {
+    const details = root.querySelector('#add-edit-details');
+    if (details) details.open = true;
+  }
 }
