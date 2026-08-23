@@ -1,6 +1,6 @@
 // Bump CACHE_VERSION on every deploy that changes a cached file. That is
 // what forces stale caches out — see CLAUDE.md non-negotiable 3.
-const CACHE_VERSION = 'v9';
+const CACHE_VERSION = 'v10';
 const CACHE_NAME = `vocab-${CACHE_VERSION}`;
 
 const APP_SHELL = [
@@ -28,7 +28,11 @@ self.addEventListener('install', event => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then(cache => cache.addAll(APP_SHELL))
+      // {cache: 'reload'} bypasses the browser's HTTP cache — plain
+      // cache.addAll() can silently reuse an HTTP-cached copy of a file
+      // even on a brand-new CACHE_VERSION, which is exactly the "stale
+      // cache" failure CLAUDE.md warns about.
+      .then(cache => Promise.all(APP_SHELL.map(url => fetch(url, { cache: 'reload' }).then(res => cache.put(url, res)))))
       .then(() => self.skipWaiting())
   );
 });

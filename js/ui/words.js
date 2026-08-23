@@ -143,13 +143,19 @@ export async function renderAddWordPage(root) {
 export async function renderWordList(root, { onEditRequest } = {}) {
   root.innerHTML = `
     <div class="screen">
-      <h2 class="screen-title-sm">Words</h2>
-      <input id="word-search" class="search-input" type="search" placeholder="Search words" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
-      <div id="active-filter"></div>
-      <ul id="word-list" class="word-list"></ul>
+      <details id="words-details" class="disclosure">
+        <summary id="words-summary" class="action-row action-row-arrow">Words</summary>
+        <div class="disclosure-body">
+          <input id="word-search" class="search-input" type="search" placeholder="Search words" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+          <div id="active-filter"></div>
+          <ul id="word-list" class="word-list"></ul>
+        </div>
+      </details>
     </div>
   `;
 
+  const details = root.querySelector('#words-details');
+  const summary = root.querySelector('#words-summary');
   const list = root.querySelector('#word-list');
   const searchInput = root.querySelector('#word-search');
   const activeFilterEl = root.querySelector('#active-filter');
@@ -259,6 +265,7 @@ export async function renderWordList(root, { onEditRequest } = {}) {
     const [words, cards] = await Promise.all([listWords(), listCards()]);
     allWords = words;
     cardsByWord = groupCardsByWord(cards);
+    summary.textContent = `Words (${allWords.length})`;
     renderList();
   }
 
@@ -306,6 +313,7 @@ export async function renderWordList(root, { onEditRequest } = {}) {
     setFilter(f) {
       filter = f;
       showAll = false;
+      details.open = true;
       renderActiveFilter();
       renderList();
       root.scrollIntoView({ block: 'start', behavior: 'smooth' });

@@ -156,6 +156,52 @@ body {
   justify-content: center;
 }
 
+.disclosure {
+  margin-bottom: var(--s-3);
+}
+
+.disclosure-body {
+  padding: var(--s-4) 0 0;
+}
+
+/* Shared "this is a tappable action" look: a bordered row with a trailing
+   arrow, used for <summary> disclosure triggers. */
+.action-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  width: 100%;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--ink);
+  text-align: left;
+  background: var(--surface);
+  border: 1px solid var(--line-firm);
+  border-radius: var(--r-md);
+  padding: var(--s-4);
+  min-height: 52px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.action-row::-webkit-details-marker {
+  display: none;
+}
+
+.action-row-arrow::after {
+  content: '\203A';
+  font-size: 22px;
+  line-height: 1;
+  color: var(--ink-faint);
+  flex-shrink: 0;
+}
+
+.disclosure[open] > .action-row-arrow::after {
+  transform: rotate(90deg);
+}
+
 .word-form {
   display: flex;
   flex-direction: column;
