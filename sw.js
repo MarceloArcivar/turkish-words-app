@@ -1,6 +1,6 @@
 // Bump CACHE_VERSION on every deploy that changes a cached file. That is
 // what forces stale caches out — see CLAUDE.md non-negotiable 3.
-const CACHE_VERSION = 'v12';
+const CACHE_VERSION = 'v13';
 const CACHE_NAME = `vocab-${CACHE_VERSION}`;
 
 const APP_SHELL = [
@@ -8,6 +8,10 @@ const APP_SHELL = [
   './manifest.json',
   './css/tokens.css',
   './css/app.css',
+  './fonts/outfit-latin.woff2',
+  './fonts/outfit-latin-ext.woff2',
+  './fonts/inter-latin.woff2',
+  './fonts/inter-latin-ext.woff2',
   './js/app.js',
   './js/db.js',
   './js/scheduler.js',
@@ -68,10 +72,9 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // Cross-origin CDN assets (Dexie from esm.sh, IBM Plex from Google
-  // Fonts). Phase 1's offline requirement doesn't stop at same-origin
-  // files — Dexie is a hard dependency loaded at runtime, so it has to be
-  // cached too or the app breaks offline after its first load. Network
+  // Cross-origin CDN assets (Dexie from esm.sh). Phase 1's offline
+  // requirement doesn't stop at same-origin files — Dexie is a hard
+  // dependency loaded at runtime, so it has to be cached too or the app breaks offline after its first load. Network
   // first to pick up updates when online, falling back to cache offline.
   event.respondWith(
     fetch(request)

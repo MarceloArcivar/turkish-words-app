@@ -79,7 +79,26 @@ This means:
         words.js         also hosts the backup/import panel
         stats.js
       app.js            router + bootstrap
+    /fonts              Outfit and Inter, self-hosted woff2 + licences
     /icons
+
+## Look and type
+
+The design is called **"İznik paper"**. `docs/design-spec.md` governs it and
+`docs/redesign/` holds the reference images; where they differ, the spec wins.
+Read the spec before changing any screen.
+
+- **Phone first.** The iPhone is the main device. Wider windows adapt from it.
+- Colours, radii, spacing and font families come from `css/tokens.css`. No raw
+  values in `app.css`. Tokens marked there as old names are temporary: do not
+  use them in new CSS.
+- **Outfit** for headings, big numbers and the Turkish prompt word, **Inter**
+  for everything else. Weights 400, 500 and 600.
+- Fonts are self-hosted in `fonts/` and listed in `APP_SHELL` in `sw.js`. Never
+  load a font from the network; the app must work offline. Any new font must
+  first be checked for ç ğ ı İ ö ş ü at 50px.
+- Motion follows section 10 of the spec and is instant under
+  `prefers-reduced-motion`. Layout never moves while answering.
 
 ## Code style
 

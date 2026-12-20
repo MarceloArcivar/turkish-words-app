@@ -1,24 +1,54 @@
 :root {
-  --paper:      #F7F6F3;   /* app background — cool off-white, not cream */
-  --surface:    #FFFFFF;   /* cards, inputs */
-  --line:       #E3E1DB;
-  --line-firm:  #C9C6BE;
+  /* Colour */
+  --paper:          #FAFAF8;   /* app background */
+  --surface:        #FFFFFF;   /* cards, inputs, answer buttons */
+  --line:           #E4E2DC;   /* hairlines */
+  --line-soft:      #ECEAE4;   /* list separators */
+  --line-firm:      #C9C6BE;   /* empty Leitner slots */
 
-  --ink:        #1C2229;   /* primary text */
-  --ink-soft:   #5C6670;   /* secondary */
-  --ink-faint:  #8D949B;   /* hints, disabled */
+  --ink:            #18202A;   /* text */
+  --ink-soft:       #5A6573;   /* secondary text */
 
-  --cobalt:     #1B4F9C;   /* accent, primary actions, active state */
-  --cobalt-dim: #E8EEF7;   /* accent surface */
-  --turquoise:  #2E9B96;   /* correct, mastered */
-  --turq-dim:   #E4F1F0;
-  --bole:       #A93B2E;   /* wrong */
-  --bole-dim:   #F7E9E7;
+  --cobalt:         #1B4F9C;   /* primary, header band, active tab, box 1 */
+  --cobalt-2:       #3C6DB5;   /* box 2 */
+  --cobalt-3:       #A9C0E4;   /* box 3 */
+  --cobalt-4:       #D3E0F2;   /* box 4 */
+  --cobalt-5:       #E9EFF8;   /* box 5 */
+  --cobalt-dim:     #E8EEF7;   /* badges */
+  --cobalt-line:    #3E73C2;   /* tile pattern lines on cobalt */
+  --on-cobalt-soft: #CFDDF2;   /* secondary text on cobalt */
 
-  --r-sm: 6px;
-  --r-md: 10px;
-  --r-lg: 16px;
+  --turquoise:      #2E9B96;   /* correct, Leitner fill — not for text */
+  --turq-deep:      #1F6F6B;   /* mastered, and any turquoise text */
+  --turq-dim:       #E6F2F1;   /* correct-answer ground */
 
+  --bole:           #A93B2E;   /* wrong */
+  --bole-dim:       #F7E9E7;   /* wrong-answer ground */
+
+  /* Shape */
+  --r-slot:   7px;     /* Leitner slots */
+  --r-tile:   12px;    /* tiles, icon squares */
+  --r-input:  14px;
+  --r-answer: 16px;    /* answer buttons */
+  --r-card:   24px;
+  --r-sheet:  28px;    /* review card, sheets */
+  --r-header: 36px;    /* bottom corners of the Today header */
+  --r-pill:   999px;   /* buttons, chips */
+
+  /* Space */
   --s-1: 4px;  --s-2: 8px;   --s-3: 12px;  --s-4: 16px;
   --s-5: 24px; --s-6: 32px;  --s-7: 48px;  --s-8: 64px;
+  --screen-pad: 24px;
+
+  /* Type */
+  --font-display: 'Outfit', -apple-system, system-ui, sans-serif;
+  --font-body:    'Inter', -apple-system, system-ui, sans-serif;
+  --font-mono:    ui-monospace, 'SF Mono', Menlo, monospace;
+
+  /* Old names, kept only until each screen is restyled. Do not use in new
+     CSS; delete once app.css no longer refers to them. */
+  --ink-faint: var(--ink-soft);
+  --r-sm:      var(--r-slot);
+  --r-md:      var(--r-input);
+  --r-lg:      var(--r-card);
 }
