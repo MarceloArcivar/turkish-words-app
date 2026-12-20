@@ -27,6 +27,7 @@
 
   /* Shape */
   --r-slot:   7px;     /* Leitner slots */
+  --r-mosaic: 8px;     /* tiles filling the Mastered screen */
   --r-tile:   12px;    /* tiles, icon squares */
   --r-input:  14px;
   --r-answer: 16px;    /* answer buttons */

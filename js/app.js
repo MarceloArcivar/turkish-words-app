@@ -1,5 +1,5 @@
 import { todayString } from './scheduler.js';
-import { rememberTab } from './ui/nav.js';
+import { rememberTab, setStatusBarColor } from './ui/nav.js';
 import { renderToday } from './ui/today.js';
 import { renderSession, renderPractice } from './ui/review.js';
 import { renderAddWordPage, renderWords } from './ui/words.js';
@@ -8,7 +8,6 @@ import { renderProgress } from './ui/stats.js';
 
 const root = document.getElementById('app');
 const tabBar = document.getElementById('tab-bar');
-const themeColor = document.querySelector('meta[name="theme-color"]');
 
 // Session, practice, add and paste are deliberately full-page and free of
 // navigation (design-spec.md §6), so only the tabs show the tab bar.
@@ -44,10 +43,9 @@ function showChrome(path) {
     else link.removeAttribute('aria-current');
   });
 
-  // Colours the iPhone status bar, so Today's cobalt reaches the top edge
-  // while its clock stays readable on the paper screens.
-  const token = path === '/today' ? '--cobalt' : '--paper';
-  themeColor.content = getComputedStyle(document.documentElement).getPropertyValue(token).trim();
+  // Today's cobalt reaches the top edge, while the clock stays readable on
+  // the paper screens. Review takes over from here as its ground changes.
+  setStatusBarColor(path === '/today' ? '--cobalt' : '--paper');
 }
 
 async function render() {

@@ -70,6 +70,7 @@ Known differences: the bars for boxes 3–5 in `progress.png` are darker than
 
   /* Shape */
   --r-slot:   7px;     /* Leitner slots */
+  --r-mosaic: 8px;     /* tiles filling the Mastered screen */
   --r-tile:   12px;    /* tiles, icon squares */
   --r-input:  14px;
   --r-answer: 16px;    /* answer buttons */
@@ -154,7 +155,7 @@ during review.
    1    2    3    4    5
 ```
 
-- Five slots, 28px, `--r-slot`, hairline `--line-firm` border, small even gap.
+- Five slots, 28px, 6px apart, `--r-slot`, 1.5px `--line-firm` border.
 - The occupied slot is filled `--turquoise`; the rest are empty.
 - On a correct answer the fill **slides** to the next slot. On a wrong answer
   it falls back to slot 1, more slowly, so the fall is felt rather than merely
@@ -180,12 +181,14 @@ When a card leaves slot 5, the app takes over the full screen. This is the
 payoff the whole system exists to deliver, and it should stop the session for
 a beat.
 
-Tiles in `--turq-deep` fill the screen in a wave from the centre. Then a card
-shows the word, large, with its translation beneath and a single line:
-*Mastered*. Any text directly on the tiles is white. Tap to continue.
+A `--turq-dim` ground covered in tiles: 8 columns, `--r-mosaic`, alternating
+`--turquoise`, `--cobalt` and `--cobalt-3`. In the middle, a white card with
+*Mastered*, the word in Outfit 48 and its translation beneath. The tiles arrive
+in a wave from the centre (§10).
 
-Hold for roughly 2.5 seconds. No confetti, no sound. The boldness goes into
-scale and then stillness, so it will not become annoying by the fiftieth time.
+It stays until tapped, anywhere on the screen. No confetti, no sound. The
+boldness goes into scale and then stillness, so it will not become annoying by
+the fiftieth time.
 
 It is the one bold animation in the app (§10). Under reduced motion, the
 finished state simply appears.
@@ -209,7 +212,7 @@ prompt.
 
 Result states change the surrounding ground: `--turq-dim` for correct,
 `--bole-dim` for wrong, `--paper` for a typo, with the correct spelling shown
-in mono beneath.
+in mono beneath the input. The ground fills the whole screen.
 
 **Layout never moves while answering.** Between question and answer only
 colour and added text change; nothing shifts, resizes or reorders. The Leitner
@@ -217,9 +220,17 @@ fill is the one thing that moves. Movement elsewhere makes the app feel
 unsteady at exactly the moment attention is highest. Reserve the space for
 anything that appears after the answer.
 
-*Open:* `review.png` shows a Next button after a correct answer, but the app
-currently moves on by itself after 0.8 seconds. Decide this when the review
-screen is restyled.
+The main button reads *Check*, then *Next*, or *Finish* on the last card. A
+correct answer moves on by itself after 0.8 seconds; *Next* only skips the
+wait. A typo or a wrong answer waits for the tap, because it needs reading.
+
+Turkish → English shows the example sentence from the start. English → Turkish
+shows it only once answered, since it usually contains the answer.
+
+While the keyboard is open the card is smaller and hides the example, so that
+the input and *Check* stay above it. The keyboard stays open after *Check*.
+
+Long prompts step down from 50px so that no word is cut off.
 
 ## 6a. Meet the word
 
@@ -233,17 +244,18 @@ progress to show yet, and showing an empty one implies failure.
 
 ## 6b. Multiple choice
 
-Four options stacked, full width, at least 52px tall, `--surface` with a
-`--line` hairline, `--r-answer`. Gaps of 12px: these are tapped fast on a
+Four options stacked, full width, at least 56px tall, `--surface` with a
+`--line` hairline, `--r-answer`. Gaps of 10px: these are tapped fast on a
 moving train, and a mis-tap is scored as wrong.
 
 Tapping answers immediately, with no confirm step.
 
-- Chosen and correct: `--turquoise` border, text at 600, and a tick.
-- Chosen and wrong: `--bole-dim` ground, `--bole` border, **and** the correct
+- Chosen and correct: 2px `--turquoise` border, text at 600, and a
+  `--turq-deep` tick.
+- Chosen and wrong: 2px `--bole` border and an X, **and** the correct
   option takes the turquoise treatment at the same time. Seeing the right
   answer next to the mistake is where the learning happens.
-- Unchosen options fade rather than moving or collapsing.
+- The other options drop to 60% opacity rather than moving or collapsing.
 
 ## 6c. Practice mode
 

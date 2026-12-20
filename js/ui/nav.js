@@ -9,3 +9,9 @@ export function rememberTab(path) {
 export function returnToTab() {
   location.hash = `#${currentTab}`;
 }
+
+// Colours the iPhone status bar to match whatever sits beneath it.
+export function setStatusBarColor(token) {
+  const color = getComputedStyle(document.documentElement).getPropertyValue(token).trim();
+  document.querySelector('meta[name="theme-color"]').content = color;
+}

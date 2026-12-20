@@ -4,6 +4,7 @@ import { BOXES, countBoxes, estimateMinutes, isSlipping, latestClass, nextDue } 
 import { escapeHtml, firstAlt, formatShortDate, formatTurkishDate, groupCardsByWord, plural } from './format.js';
 import { ICONS } from './icons.js';
 import { takePasteMessage } from './paste.js';
+import { tilePattern } from './pattern.js';
 import { requestWordFilter } from './words.js';
 
 const SLIPPING_NAMES = 4;
@@ -11,19 +12,6 @@ const SLIPPING_NAMES = 4;
 // Only the first visit to an empty app opens Add by itself. Doing it every
 // time would trap a new phone there, with no way to reach Import.
 let offeredAdd = false;
-
-// İznik star tile: a square and the same square turned 45 degrees.
-const TILE_PATTERN = `
-  <svg class="home-pattern" aria-hidden="true" focusable="false">
-    <defs>
-      <pattern id="iznik-tile" width="56" height="56" patternUnits="userSpaceOnUse">
-        <rect class="tile-line" x="14" y="14" width="28" height="28"/>
-        <rect class="tile-line" x="14" y="14" width="28" height="28" transform="rotate(45 28 28)"/>
-        <circle class="tile-dot" cx="28" cy="28" r="2.5"/>
-      </pattern>
-    </defs>
-    <rect width="100%" height="100%" fill="url(#iznik-tile)"/>
-  </svg>`;
 
 function comingUp(next, notMet) {
   if (!next) return notMet > 0 ? `${plural(notMet, 'new word')} for tomorrow` : 'Nothing else is scheduled';
@@ -60,7 +48,7 @@ function heroFor({ wordCount, due, newAvailable, notMet, next }) {
 function heroHtml(hero, today) {
   return `
     <header class="home-header">
-      ${TILE_PATTERN}
+      ${tilePattern({ id: 'iznik-today', className: 'home-pattern' })}
       <div class="home-header-inner">
         <p class="home-date" lang="tr">${formatTurkishDate(today)}</p>
         <h1 class="home-hero">${hero.title}</h1>

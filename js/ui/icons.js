@@ -8,6 +8,7 @@ export const ICONS = {
   arrow: icon('<path d="M5 12h14M13 6l6 6-6 6"/>'),
   chevron: icon('<path d="M9 5l7 7-7 7"/>'),
   tick: icon('<path d="M5 12.5l5 5L19 7.5"/>'),
+  cross: icon('<path d="M6 6l12 12M18 6L6 18"/>'),
   classList: icon('<rect x="5.5" y="5" width="13" height="16" rx="2.5"/><path d="M9 3h6v4H9zM9 12h6M9 16h6"/>'),
   slipping: icon('<path d="M3 7l6 6 4-4 8 8M21 11v6h-6"/>'),
   practice: icon('<path d="M20 12a8 8 0 1 1-3-6.2M20 3v4.5h-4.5M8.5 10.5h7M8.5 14h4.5"/>')

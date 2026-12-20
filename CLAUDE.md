@@ -81,7 +81,7 @@ This means:
         stats.js         Progress tab
         paste.js         paste-a-list page
         review.js        review and practice
-        nav.js, icons.js, format.js   shared helpers
+        nav.js, icons.js, pattern.js, format.js   shared helpers
       app.js            router + bootstrap
     /fonts              Outfit and Inter, self-hosted woff2 + licences
     /icons
