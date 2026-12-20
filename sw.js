@@ -1,6 +1,6 @@
 // Bump CACHE_VERSION on every deploy that changes a cached file. That is
 // what forces stale caches out — see CLAUDE.md non-negotiable 3.
-const CACHE_VERSION = 'v15';
+const CACHE_VERSION = 'v16';
 const CACHE_NAME = `vocab-${CACHE_VERSION}`;
 
 const APP_SHELL = [
@@ -28,6 +28,8 @@ const APP_SHELL = [
   './js/ui/paste.js',
   './js/ui/review.js',
   './js/ui/stats.js',
+  './js/ui/sheet.js',
+  './js/ui/addsheet.js',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/apple-touch-icon.png',

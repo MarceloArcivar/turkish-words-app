@@ -1,16 +1,16 @@
 import { todayString } from './scheduler.js';
-import { rememberTab, setStatusBarColor } from './ui/nav.js';
+import { openAddSheet } from './ui/addsheet.js';
+import { leaveMessage, setStatusBarColor } from './ui/nav.js';
 import { renderToday } from './ui/today.js';
 import { renderSession, renderPractice } from './ui/review.js';
-import { renderAddWordPage, renderWords } from './ui/words.js';
-import { renderPastePage } from './ui/paste.js';
+import { renderWords } from './ui/words.js';
 import { renderProgress } from './ui/stats.js';
 
 const root = document.getElementById('app');
 const tabBar = document.getElementById('tab-bar');
 
-// Session, practice, add and paste are deliberately full-page and free of
-// navigation (design-spec.md §6), so only the tabs show the tab bar.
+// Session and practice are deliberately full-page and free of navigation
+// (design-spec.md §6), so only the tabs show the tab bar.
 const tabs = {
   '/today': renderToday,
   '/words': renderWords,
@@ -19,22 +19,28 @@ const tabs = {
 
 const pages = {
   '/session': renderSession,
-  '/practice': renderPractice,
-  '/add': renderAddWordPage,
-  '/paste': renderPastePage
+  '/practice': renderPractice
+};
+
+// Not screens: these open the Add sheet over a tab.
+const sheetModes = {
+  '/add': 'word',
+  '/paste': 'paste'
 };
 
 let renderedDay = '';
+let renderedPath = '';
+let currentTab = '/today';
 
 // An unknown hash (e.g. a stale bookmark) falls back to Today.
-function currentPath() {
+function pathFromHash() {
   const path = location.hash.replace(/^#/, '');
-  return tabs[path] || pages[path] ? path : '/today';
+  return tabs[path] || pages[path] || sheetModes[path] ? path : '/today';
 }
 
 function showChrome(path) {
   const isTab = Boolean(tabs[path]);
-  if (isTab) rememberTab(path);
+  if (isTab) currentTab = path;
   tabBar.hidden = !isTab;
   document.body.dataset.route = path.slice(1);
   document.body.classList.toggle('has-tab-bar', isTab);
@@ -48,9 +54,9 @@ function showChrome(path) {
   setStatusBarColor(path === '/today' ? '--cobalt' : '--paper');
 }
 
-async function render() {
-  const path = currentPath();
+async function render(path) {
   renderedDay = todayString();
+  renderedPath = path;
   showChrome(path);
 
   // A fresh element per render: if a slow render finishes after the next one
@@ -61,19 +67,40 @@ async function render() {
   await (tabs[path] || pages[path])(view);
 }
 
-document.getElementById('tab-add').addEventListener('click', () => {
-  location.hash = '#/add';
-});
+async function openAdd(mode) {
+  await openAddSheet({
+    mode,
+    onSaved: message => {
+      leaveMessage(message);
+      render(currentTab);
+    }
+  });
+}
+
+async function route() {
+  const path = pathFromHash();
+  if (!sheetModes[path]) {
+    await render(path);
+    return;
+  }
+  // Put the tab's own address back, so closing the sheet leaves nothing to
+  // undo. replaceState does not fire hashchange.
+  history.replaceState(null, '', `#${currentTab}`);
+  if (renderedPath !== currentTab) await render(currentTab);
+  await openAdd(sheetModes[path]);
+}
+
+document.getElementById('tab-add').addEventListener('click', () => openAdd('paste'));
 
 // An installed app stays in memory overnight; without this it would reopen
 // on yesterday's date and counts.
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden || currentPath() !== '/today' || renderedDay === todayString()) return;
-  render();
+  if (document.hidden || renderedPath !== '/today' || renderedDay === todayString()) return;
+  render('/today');
 });
 
-window.addEventListener('hashchange', render);
-render();
+window.addEventListener('hashchange', route);
+route();
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {

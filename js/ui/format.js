@@ -31,6 +31,18 @@ export function formatShortDate(dateStr) {
   return localDate(dateStr).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 }
 
+// "Class · 18 Dec". The year appears only when it isn't this one, so classes
+// a year apart don't look the same.
+export function classLabel(dateStr, today) {
+  const year = dateStr.slice(0, 4);
+  return `Class · ${formatShortDate(dateStr)}${year === today.slice(0, 4) ? '' : ` ${year}`}`;
+}
+
+// "December"
+export function formatMonth(dateStr) {
+  return localDate(dateStr).toLocaleDateString('en-GB', { month: 'long' });
+}
+
 // "Pazar · 20 Aralık"
 export function formatTurkishDate(dateStr) {
   const date = localDate(dateStr);

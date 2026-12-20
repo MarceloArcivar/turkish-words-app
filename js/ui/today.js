@@ -1,9 +1,9 @@
 import { listCards, listWords, getMeta } from '../db.js';
 import { dueCounts, todayString } from '../scheduler.js';
 import { BOXES, countBoxes, estimateMinutes, isSlipping, latestClass, nextDue } from '../wordstats.js';
-import { escapeHtml, firstAlt, formatShortDate, formatTurkishDate, groupCardsByWord, plural } from './format.js';
+import { classLabel, escapeHtml, firstAlt, formatTurkishDate, groupCardsByWord, plural } from './format.js';
 import { ICONS } from './icons.js';
-import { takePasteMessage } from './paste.js';
+import { takeMessageHtml } from './nav.js';
 import { tilePattern } from './pattern.js';
 import { requestWordFilter } from './words.js';
 
@@ -86,7 +86,7 @@ function rowHtml({ id, tone, icon, title, meta, href }) {
     </li>`;
 }
 
-function rowsFor({ lastClass, slipping, learning }) {
+function rowsFor({ lastClass, slipping, learning, today }) {
   const rows = [];
   if (lastClass) {
     const notMet = lastClass.notMet > 0 ? `${lastClass.notMet} not met yet` : 'all met';
@@ -94,7 +94,7 @@ function rowsFor({ lastClass, slipping, learning }) {
       id: 'row-class',
       tone: 'class',
       icon: ICONS.classList,
-      title: `Class · ${formatShortDate(lastClass.date)}`,
+      title: classLabel(lastClass.date, today),
       meta: `${plural(lastClass.added, 'word')} added · ${notMet}`,
       href: '#/words',
       filter: { type: 'tag', tag: lastClass.tag }
@@ -108,7 +108,7 @@ function rowsFor({ lastClass, slipping, learning }) {
       title: `${plural(slipping.length, 'word')} ${slipping.length === 1 ? 'keeps' : 'keep'} slipping`,
       meta: slipping.slice(0, SLIPPING_NAMES).map(w => escapeHtml(firstAlt(w.tr))).join(' · '),
       href: '#/words',
-      filter: { type: 'struggling' }
+      filter: { type: 'slipping' }
     });
   }
   // Practice draws from boxes 1–5, so before that it would open on nothing.
@@ -129,12 +129,6 @@ export async function renderToday(root) {
   const today = todayString();
   const [words, cards, meta] = await Promise.all([listWords(), listCards(), getMeta()]);
 
-  if (words.length === 0 && !offeredAdd) {
-    offeredAdd = true;
-    location.hash = '#/add';
-    return;
-  }
-
   const cardsByWord = groupCardsByWord(cards);
   const { due, newAvailable } = dueCounts(cards, today, meta);
   const counts = countBoxes(words, cardsByWord);
@@ -148,15 +142,15 @@ export async function renderToday(root) {
   const rows = rowsFor({
     lastClass: latestClass(words, cardsByWord),
     slipping: words.filter(w => isSlipping(cardsByWord.get(w.id))),
-    learning: counts.learning
+    learning: counts.learning,
+    today
   });
-  const message = takePasteMessage();
 
   root.innerHTML = `
     <div class="home">
       ${heroHtml(hero, today)}
       <div class="home-body">
-        ${message ? `<p class="today-message" role="status">${message}</p>` : ''}
+        ${takeMessageHtml()}
         ${boxHtml(counts)}
         ${rows.length > 0 ? `<ul class="home-rows">${rows.map(rowHtml).join('')}</ul>` : ''}
       </div>
@@ -165,4 +159,9 @@ export async function renderToday(root) {
   rows.filter(r => r.filter).forEach(r => {
     root.querySelector(`#${r.id}`).addEventListener('click', () => requestWordFilter(r.filter));
   });
+
+  if (words.length === 0 && !offeredAdd) {
+    offeredAdd = true;
+    location.hash = '#/add';
+  }
 }

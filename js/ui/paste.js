@@ -3,112 +3,127 @@ import { parseList } from '../listparser.js';
 import { normalise } from '../matcher.js';
 import { todayString } from '../scheduler.js';
 import { firstAlt, escapeHtml, plural } from './format.js';
-import { returnToTab } from './nav.js';
+import { ICONS } from './icons.js';
 
-// Set on save, read once by renderToday — the router passes no params, so
-// this is the hand-off between the two pages (as requestEditWord does).
-let pendingMessage = '';
+// Kept between openings, so closing the sheet by accident costs nothing.
+// `tag` is null until it is edited, so the default follows the date.
+let draft = emptyDraft();
 
-export function takePasteMessage() {
-  const message = pendingMessage;
-  pendingMessage = '';
-  return message;
+// Each row: { tr, en, choice, ticked, turkishFirst, source }. `choice` is null
+// until the checkbox is tapped, so the default tick can keep following the
+// row as its Turkish side is edited or swapped.
+function emptyDraft() {
+  return { text: '', rows: [], unreadable: [], tag: null };
 }
 
 function trKey(tr) {
   return normalise(firstAlt(tr));
 }
 
+// The parser reports each pair by language, not by where it stood in the
+// line, so the order is read back from the line itself.
+function isTurkishFirst(sourceLine, { tr, en }) {
+  return sourceLine.lastIndexOf(firstAlt(en)) >= sourceLine.indexOf(firstAlt(tr));
+}
+
+// Runs on every keystroke. Rows whose source line gave the same pair as
+// before keep their edits, ticks and swaps.
+function readText(text, existingWords) {
+  const previous = new Map();
+  draft.rows.forEach(row => {
+    if (!previous.has(row.source)) previous.set(row.source, []);
+    previous.get(row.source).push(row);
+  });
+
+  const lines = text.split(/\r\n|[\r\n\u2028\u2029]/);
+  const { pairs, unreadable } = parseList(text, existingWords);
+  draft.text = text;
+  draft.unreadable = unreadable;
+  draft.rows = pairs.map(({ line, tr, en }) => {
+    const source = `${tr}\n${en}`;
+    const kept = previous.get(source)?.shift();
+    if (kept) return kept;
+    const turkishFirst = isTurkishFirst(lines[line - 1].normalize('NFC'), { tr, en });
+    return { tr, en, choice: null, ticked: false, turkishFirst, source };
+  });
+}
+
+function orderLabel(rows) {
+  if (rows.every(r => r.turkishFirst)) return 'Turkish first';
+  if (rows.every(r => !r.turkishFirst)) return 'English first';
+  return 'Mixed order';
+}
+
 function rowHtml(row, i) {
   const attrs = 'type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"';
   return `
     <li class="paste-row" data-index="${i}">
-      <label class="paste-tick"><input type="checkbox" data-field="ticked" aria-label="Add pair ${i + 1}"></label>
-      <input ${attrs} class="paste-input" data-field="tr" lang="tr" aria-label="Turkish, pair ${i + 1}" value="${escapeHtml(row.tr)}">
+      <label class="paste-tick"><input type="checkbox" data-field="ticked" aria-label="Add pair ${i + 1}"><span>${ICONS.tick}</span></label>
+      <input ${attrs} class="paste-input paste-input-tr" data-field="tr" lang="tr" aria-label="Turkish, pair ${i + 1}" value="${escapeHtml(row.tr)}">
       <input ${attrs} class="paste-input" data-field="en" lang="en" aria-label="English, pair ${i + 1}" value="${escapeHtml(row.en)}">
-      <button type="button" class="paste-swap" data-action="swap" aria-label="Swap pair ${i + 1}">&#8646;</button>
-      <p class="paste-note" data-note hidden></p>
+      <button type="button" class="paste-swap" data-action="swap" aria-label="Swap pair ${i + 1}">${ICONS.swap}</button>
+      <span class="paste-note" data-note hidden></span>
     </li>`;
 }
 
-// A full-page route like #/add. Two steps on one page: paste, then check.
-// Nothing is written until "Add N words".
-export async function renderPastePage(root) {
+// Paste and check on one screen. Nothing is written until "Add N words".
+export async function renderPastePane(root, { onSaved }) {
   const existingWords = await listWords();
   const existingKeys = new Set(existingWords.map(w => trKey(w.tr)).filter(Boolean));
 
   root.innerHTML = `
-    <div class="screen paste-screen">
-      <div class="add-word-top">
-        <button type="button" class="icon-close" id="paste-close" aria-label="Cancel">&times;</button>
-        <h1 class="screen-title">Paste a list</h1>
-      </div>
-
-      <div id="paste-step" class="word-form">
+    <div class="sheet-pane">
+      <div class="sheet-scroll">
         <label class="field">
-          <span class="field-label">Word list</span>
-          <textarea id="paste-text" rows="12" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="güzel : beautiful"></textarea>
-          <span class="field-hint">One pair per line, in either order. You check everything before it is added.</span>
+          <span class="field-label">Your teacher&rsquo;s list</span>
+          <textarea id="paste-text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="komşu : neighbour"></textarea>
         </label>
-        <p id="paste-error" class="field-hint warning-text" role="alert" hidden></p>
-        <div class="form-actions">
-          <button type="button" class="btn-primary" id="paste-preview">Preview</button>
-          <button type="button" class="btn-quiet" id="paste-clipboard" hidden>Paste from clipboard</button>
+        <div id="paste-empty" class="paste-empty">
+          <button type="button" class="btn-outline" id="paste-clipboard" hidden>Paste from clipboard</button>
+          <p class="field-hint">One pair per line, in either order. You check everything before it is added.</p>
+          <p id="paste-error" class="field-hint warning-text" role="alert" hidden></p>
         </div>
-      </div>
-
-      <div id="check-step" class="word-form" hidden>
-        <div class="paste-toolbar">
-          <button type="button" class="link-btn" id="paste-back">&lsaquo; Edit text</button>
-          <button type="button" class="link-btn" id="paste-swap-all">&#8646; Swap all</button>
-        </div>
-        <div id="paste-pairs">
-          <div class="paste-row paste-head" aria-hidden="true"><span></span><span>Turkish</span><span>English</span><span></span></div>
+        <div id="paste-result" class="paste-result" hidden>
+          <div class="paste-toolbar">
+            <p class="paste-found" role="status"><b id="paste-count"></b><span id="paste-order"></span></p>
+            <button type="button" class="btn-outline" id="paste-swap-all">${ICONS.swap}Swap all</button>
+          </div>
           <ul id="paste-rows" class="paste-rows"></ul>
-          <p class="field-hint">Separate accepted alternatives with | — the first is canonical</p>
+          <div id="paste-unreadable"></div>
+          <label class="tag-field">
+            <span>Tag</span>
+            <input id="paste-tag" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+          </label>
         </div>
-        <p id="paste-none" class="field-hint" hidden>No word pairs found.</p>
-        <div id="paste-unreadable"></div>
-        <label class="field">
-          <span class="field-label">Tag for every word</span>
-          <input id="paste-tag" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
-        </label>
+      </div>
+      <div class="sheet-foot">
         <p id="save-error" class="field-hint warning-text" role="alert" hidden></p>
-        <div class="form-actions">
-          <button type="button" class="btn-primary" id="paste-add"></button>
-          <button type="button" class="btn-quiet" id="paste-cancel">Cancel</button>
-        </div>
+        <button type="button" class="btn-main" id="paste-add"></button>
       </div>
     </div>
   `;
 
-  const pasteStep = root.querySelector('#paste-step');
-  const checkStep = root.querySelector('#check-step');
   const textInput = root.querySelector('#paste-text');
+  const emptyEl = root.querySelector('#paste-empty');
   const pasteError = root.querySelector('#paste-error');
   const clipboardBtn = root.querySelector('#paste-clipboard');
+  const resultEl = root.querySelector('#paste-result');
+  const swapAllBtn = root.querySelector('#paste-swap-all');
   const rowList = root.querySelector('#paste-rows');
   const unreadableEl = root.querySelector('#paste-unreadable');
   const tagInput = root.querySelector('#paste-tag');
   const saveError = root.querySelector('#save-error');
   const addBtn = root.querySelector('#paste-add');
 
-  // `choice` is null until the checkbox is tapped, so the default tick can
-  // keep following the row as its Turkish side is edited or swapped.
-  let rows = []; // [{ tr, en, choice, ticked }]
-  let parsedText = null;
-
-  tagInput.value = `class-${todayString()}`;
-
   function refreshRows() {
     const seen = new Set();
-    rows.forEach((row, i) => {
+    draft.rows.forEach((row, i) => {
       const key = trKey(row.tr);
       const complete = Boolean(key && normalise(row.en));
       let note = '';
-      if (!complete) note = 'needs both sides';
-      else if (existingKeys.has(key)) note = 'already in your list';
-      else if (seen.has(key)) note = 'repeated in this list';
+      if (!complete) note = 'incomplete';
+      else if (existingKeys.has(key)) note = 'already in';
+      else if (seen.has(key)) note = 'repeated';
       if (complete) seen.add(key);
       row.ticked = complete && (row.choice ?? !note);
 
@@ -119,79 +134,78 @@ export async function renderPastePage(root) {
       const noteEl = el.querySelector('[data-note]');
       noteEl.textContent = note;
       noteEl.hidden = !note;
+      el.querySelector('[data-action="swap"]').hidden = Boolean(note);
       el.classList.toggle('paste-row-off', !row.ticked);
     });
 
-    const count = rows.filter(r => r.ticked).length;
-    addBtn.textContent = `Add ${plural(count, 'word')}`;
+    const found = draft.rows.length;
+    root.querySelector('#paste-count').textContent = found ? `${plural(found, 'pair')} found` : 'No pairs found';
+    root.querySelector('#paste-order').textContent = found ? ` · ${orderLabel(draft.rows)}` : '';
+
+    const count = draft.rows.filter(r => r.ticked).length;
+    addBtn.textContent = count ? `Add ${plural(count, 'word')}` : 'Add words';
     addBtn.disabled = count === 0;
   }
 
+  function showResult() {
+    const { text, rows, unreadable } = draft;
+    const hasText = Boolean(text.trim());
+    emptyEl.hidden = hasText;
+    resultEl.hidden = !hasText;
+    rowList.hidden = rows.length === 0;
+    swapAllBtn.hidden = rows.length === 0;
+    rowList.innerHTML = rows.map(rowHtml).join('');
+    unreadableEl.innerHTML = unreadable.length
+      ? `<p class="field-label">${plural(unreadable.length, 'line')} not read as a pair</p>
+         <ul class="paste-unreadable-list">${unreadable.map(u => `<li>${escapeHtml(u.text)}</li>`).join('')}</ul>`
+      : '';
+    refreshRows();
+  }
+
+  function setText(text) {
+    pasteError.hidden = true;
+    readText(text, existingWords);
+    showResult();
+  }
+
   function swapRow(i) {
-    const row = rows[i];
+    const row = draft.rows[i];
     [row.tr, row.en] = [row.en, row.tr];
+    row.turkishFirst = !row.turkishFirst;
     rowList.children[i].querySelector('[data-field="tr"]').value = row.tr;
     rowList.children[i].querySelector('[data-field="en"]').value = row.en;
   }
 
-  function showPreview() {
-    const text = textInput.value;
-    pasteError.hidden = true;
-    if (!text.trim()) {
-      pasteError.textContent = 'Paste a list first.';
-      pasteError.hidden = false;
-      textInput.focus();
-      return;
-    }
+  textInput.addEventListener('input', () => setText(textInput.value));
 
-    // Going back to look at the text must not throw away edited rows.
-    if (text !== parsedText) {
-      const { pairs, unreadable } = parseList(text, existingWords);
-      parsedText = text;
-      rows = pairs.map(({ tr, en }) => ({ tr, en, choice: null, ticked: false }));
-      rowList.innerHTML = rows.map(rowHtml).join('');
-      unreadableEl.innerHTML = unreadable.length
-        ? `<p class="field-label">${plural(unreadable.length, 'line')} not read as a pair</p>
-           <ul class="paste-unreadable-list">${unreadable.map(u => `<li>${escapeHtml(u.text)}</li>`).join('')}</ul>`
-        : '';
-      root.querySelector('#paste-pairs').hidden = rows.length === 0;
-      root.querySelector('#paste-swap-all').hidden = rows.length === 0;
-      root.querySelector('#paste-none').hidden = rows.length > 0;
-      refreshRows();
-    }
-
-    pasteStep.hidden = true;
-    checkStep.hidden = false;
-    window.scrollTo(0, 0);
-  }
-
-  root.querySelector('#paste-close').addEventListener('click', returnToTab);
-  root.querySelector('#paste-cancel').addEventListener('click', returnToTab);
-  root.querySelector('#paste-preview').addEventListener('click', showPreview);
-
-  root.querySelector('#paste-back').addEventListener('click', () => {
-    checkStep.hidden = true;
-    pasteStep.hidden = false;
+  // Pasting into an empty box is the whole job done: put the keyboard away
+  // so the pairs underneath can be seen.
+  textInput.addEventListener('paste', () => {
+    if (textInput.value.trim()) return;
+    setTimeout(() => {
+      textInput.blur();
+      textInput.scrollTop = 0;
+    });
   });
 
   if (navigator.clipboard?.readText) {
     clipboardBtn.hidden = false;
     clipboardBtn.addEventListener('click', async () => {
-      pasteError.hidden = true;
       try {
         const text = await navigator.clipboard.readText();
         if (!text.trim()) throw new Error('empty clipboard');
         textInput.value = text;
+        setText(text);
       } catch {
-        // Also the path when the iPad's own paste prompt is dismissed.
+        // Also the path when iOS's own paste prompt is dismissed.
         pasteError.textContent = 'Nothing was pasted. You can paste into the box instead.';
         pasteError.hidden = false;
       }
     });
   }
 
-  root.querySelector('#paste-swap-all').addEventListener('click', () => {
-    rows.forEach((_, i) => swapRow(i));
+  swapAllBtn.addEventListener('click', () => {
+    draft.rows.forEach((_, i) => swapRow(i));
     refreshRows();
   });
 
@@ -204,16 +218,20 @@ export async function renderPastePage(root) {
 
   rowList.addEventListener('input', e => {
     const { field } = e.target.dataset;
-    const row = rows[Number(e.target.closest('.paste-row').dataset.index)];
+    const row = draft.rows[Number(e.target.closest('.paste-row').dataset.index)];
     if (field === 'ticked') row.choice = e.target.checked;
     else row[field] = e.target.value;
     refreshRows();
   });
 
+  tagInput.addEventListener('input', () => {
+    draft.tag = tagInput.value;
+  });
+
   addBtn.addEventListener('click', async () => {
     const tags = tagInput.value;
-    const ticked = rows.filter(r => r.ticked);
-    const skipped = rows.length - ticked.length;
+    const ticked = draft.rows.filter(r => r.ticked);
+    const skipped = draft.rows.length - ticked.length;
     // Blocks a double tap from adding the list twice.
     addBtn.disabled = true;
     saveError.hidden = true;
@@ -225,9 +243,12 @@ export async function renderPastePage(root) {
       addBtn.disabled = false;
       return;
     }
-    pendingMessage = `Added ${plural(ticked.length, 'word')}${skipped ? ` · ${skipped} skipped` : ''}`;
-    location.hash = '#/today';
+    draft = emptyDraft();
+    onSaved(`Added ${plural(ticked.length, 'word')}${skipped ? ` · ${skipped} skipped` : ''}`);
   });
 
-  textInput.focus();
+  tagInput.value = draft.tag ?? `class-${todayString()}`;
+  textInput.value = draft.text;
+  // A kept draft is read again, because the words already saved may differ.
+  setText(draft.text);
 }

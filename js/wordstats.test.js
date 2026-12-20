@@ -4,11 +4,14 @@ import {
   BOX_DONE,
   boxOf,
   classDate,
+  classTotals,
   countBoxes,
   estimateMinutes,
+  groupByClass,
   hasTag,
   isSlipping,
   latestClass,
+  masteredInMonth,
   nextDue
 } from './wordstats.js';
 
@@ -71,4 +74,50 @@ test('next due counts words, not cards, on the first day after today', () => {
 test('the time estimate is never zero', () => {
   assert.equal(estimateMinutes(18), 6);
   assert.equal(estimateMinutes(1), 1);
+});
+
+test('words are grouped once each, newest class first, unclassed last', () => {
+  const words = [
+    { id: 'a', tags: '' },
+    { id: 'b', tags: 'class-2026-12-11' },
+    { id: 'c', tags: 'food, class-2026-12-18, class-2026-12-11' },
+    { id: 'd', tags: 'food' }
+  ];
+  const groups = groupByClass(words).map(g => [g.tag, g.date, g.words.map(w => w.id).join('')]);
+  assert.deepEqual(groups, [
+    ['class-2026-12-18', '2026-12-18', 'c'],
+    ['class-2026-12-11', '2026-12-11', 'b'],
+    [null, null, 'ad']
+  ]);
+  assert.deepEqual(groupByClass([]), []);
+});
+
+test('class totals count a word in every class it belongs to', () => {
+  const words = [
+    { id: 'a', tags: 'class-2026-12-11' },
+    { id: 'b', tags: 'class-2026-12-18,class-2026-12-11' },
+    { id: 'c', tags: 'food' }
+  ];
+  const cards = new Map([['a', pair(6)], ['b', pair(2)], ['c', pair(6)]]);
+  assert.deepEqual(classTotals(words, cards), [
+    { tag: 'class-2026-12-18', date: '2026-12-18', count: 1, mastered: 0 },
+    { tag: 'class-2026-12-11', date: '2026-12-11', count: 2, mastered: 1 }
+  ]);
+});
+
+test('mastered this month counts a word once, from its first direction', () => {
+  const mastered = (trDate, enDate, trLevel = 6, enLevel = enDate ? 6 : 2) => ({
+    tr_to_en: { level: trLevel, mastered_at: trDate },
+    en_to_tr: { level: enLevel, mastered_at: enDate }
+  });
+  const cases = {
+    both: mastered('2026-12-01', '2026-12-30'),
+    one: mastered('2026-12-31', null),
+    secondDirectionOnly: mastered('2026-11-30', '2026-12-05'),
+    lastYear: mastered('2025-12-10', null),
+    fellBack: mastered('2026-12-02', null, 3),
+    restoredWithoutDate: mastered(null, null)
+  };
+  const words = Object.keys(cases).map(id => ({ id }));
+  assert.equal(masteredInMonth(words, new Map(Object.entries(cases)), '2026-12-20'), 2);
 });

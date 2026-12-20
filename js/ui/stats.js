@@ -1,49 +1,75 @@
 import { listCards, listWords } from '../db.js';
-import { LEVEL_RETIRED } from '../scheduler.js';
-import { BOXES, countBoxes, isSlipping } from '../wordstats.js';
-import { groupCardsByWord } from './format.js';
+import { todayString } from '../scheduler.js';
+import { BOXES, classTotals, countBoxes, masteredInMonth } from '../wordstats.js';
+import { classLabel, formatMonth, groupCardsByWord, plural } from './format.js';
+import { takeMessageHtml } from './nav.js';
 import { renderDataPanel, requestWordFilter } from './words.js';
 
-// Five Leitner slots (tappable), a plain summary line, and two extra
-// filters. Each one opens Words with that filter on.
+function masteredHtml(done, thisMonth, today) {
+  return `
+    <section class="mastered-total">
+      <p class="mastered-total-count"><b>${done}</b>${done === 1 ? 'word' : 'words'} mastered</p>
+      ${thisMonth > 0 ? `<p class="mastered-total-month">+${thisMonth} in ${formatMonth(today)}</p>` : ''}
+    </section>`;
+}
+
+// Bars are measured against the fullest box, not the whole list: the question
+// is where the words are piling up.
+function boxesHtml(boxes) {
+  const fullest = Math.max(1, ...BOXES.map(b => boxes[b]));
+  return `
+    <section class="progress-section">
+      <div class="section-head">
+        <h2 class="section-title">Box by box</h2>
+        <p class="section-meta">Tap a box to see its words</p>
+      </div>
+      <ul class="box-bars">
+        ${BOXES.map(b => `
+          <li>
+            <a class="box-bar" href="#/words" data-box="${b}" aria-label="Box ${b}, ${plural(boxes[b], 'word')}">
+              <span>Box ${b}</span>
+              <span class="box-bar-track"><span class="box-bar-fill box-bar-fill-${b}" style="width:${(boxes[b] / fullest) * 100}%"></span></span>
+              <b>${boxes[b]}</b>
+            </a>
+          </li>`).join('')}
+      </ul>
+    </section>`;
+}
+
+function classesHtml(classes, today) {
+  if (classes.length === 0) return '';
+  return `
+    <section class="progress-section">
+      <h2 class="section-title">Your classes</h2>
+      <ul class="class-rows">
+        ${classes.map(c => `
+          <li class="class-row">
+            <p><b>${classLabel(c.date, today)}</b>${plural(c.count, 'word')} · ${c.mastered} mastered</p>
+            <span class="class-strip" aria-hidden="true">${'<i class="on"></i>'.repeat(c.mastered)}${'<i></i>'.repeat(c.count - c.mastered)}</span>
+          </li>`).join('')}
+      </ul>
+    </section>`;
+}
+
 async function renderStats(root) {
+  const today = todayString();
   const [cards, words] = await Promise.all([listCards(), listWords()]);
   const cardsByWord = groupCardsByWord(cards);
   const { boxes, done } = countBoxes(words, cardsByWord);
-  const maxBox = Math.max(1, ...BOXES.map(b => boxes[b]));
-  const strugglingCount = words.filter(w => isSlipping(cardsByWord.get(w.id))).length;
-  const retiredCount = cards.filter(c => c.level === LEVEL_RETIRED).length;
 
-  root.innerHTML = `
-    <div class="level-bars">
-      ${BOXES.map(b => `<button type="button" class="level-bar" data-filter-level="${b}" aria-label="Box ${b}, ${boxes[b]} words" style="height:${Math.round((boxes[b] / maxBox) * 100)}%"></button>`).join('')}
-    </div>
-    <div class="level-bar-labels" aria-hidden="true">
-      ${BOXES.map(b => `<span>${boxes[b]}</span>`).join('')}
-    </div>
+  root.innerHTML =
+    masteredHtml(done, masteredInMonth(words, cardsByWord, today), today) +
+    boxesHtml(boxes) +
+    classesHtml(classTotals(words, cardsByWord), today);
 
-    <p class="progress-summary">${done} mastered &middot; ${retiredCount} retired &middot; ${words.length} words</p>
-
-    <div class="progress-filters">
-      <button type="button" class="level-tab" data-filter-mastered>Mastered (${done})</button>
-      <button type="button" class="level-tab" data-filter-struggling>Struggling (${strugglingCount})</button>
-    </div>
-  `;
-
-  function openWords(filter) {
-    requestWordFilter(filter);
-    location.hash = '#/words';
-  }
-
-  root.querySelectorAll('[data-filter-level]').forEach(btn => {
-    btn.addEventListener('click', () => openWords({ type: 'level', level: Number(btn.dataset.filterLevel) }));
+  root.querySelectorAll('[data-box]').forEach(link => {
+    link.addEventListener('click', () => requestWordFilter({ type: 'level', level: Number(link.dataset.box) }));
   });
-  root.querySelector('[data-filter-mastered]').addEventListener('click', () => openWords({ type: 'mastered' }));
-  root.querySelector('[data-filter-struggling]').addEventListener('click', () => openWords({ type: 'struggling' }));
 }
 
 export async function renderProgress(root) {
   root.innerHTML = `
+    ${takeMessageHtml()}
     <h1 class="page-title">Progress</h1>
     <div id="progress-stats"></div>
     <div id="progress-data"></div>

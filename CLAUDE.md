@@ -77,9 +77,11 @@ This means:
       wordstats.js      word-level counts for the tabs — pure functions
       ui/
         today.js         Today tab
-        words.js         Words tab, add/edit page, backup/import panel
+        words.js         Words tab, backup/import panel
         stats.js         Progress tab
-        paste.js         paste-a-list page
+        sheet.js         the bottom sheet: open, close, swipe
+        addsheet.js      Add and Edit word, inside the sheet
+        paste.js         paste-a-list pane of the Add sheet
         review.js        review and practice
         nav.js, icons.js, pattern.js, format.js   shared helpers
       app.js            router + bootstrap
@@ -94,8 +96,7 @@ Read the spec before changing any screen.
 
 - **Phone first.** The iPhone is the main device. Wider windows adapt from it.
 - Colours, radii, spacing and font families come from `css/tokens.css`. No raw
-  values in `app.css`. Tokens marked there as old names are temporary: do not
-  use them in new CSS.
+  colours in `app.css`.
 - **Outfit** for headings, big numbers and the Turkish prompt word, **Inter**
   for everything else. Weights 400, 500 and 600.
 - Fonts are self-hosted in `fonts/` and listed in `APP_SHELL` in `sw.js`. Never

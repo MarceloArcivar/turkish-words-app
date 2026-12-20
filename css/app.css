@@ -80,12 +80,6 @@ body {
   padding: var(--s-5) var(--s-4) var(--s-8);
 }
 
-/* The paste preview needs two editable columns side by side, so on an iPad
-   it gets more room than the other full-page routes. */
-#app:has(.paste-screen) {
-  max-width: 720px;
-}
-
 .icon {
   width: 24px;
   height: 24px;
@@ -402,14 +396,7 @@ body[data-route='today'] #app {
   color: var(--ink-soft);
 }
 
-.today-screen {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--s-6);
-}
-
-.today-message {
+.saved-message {
   margin: 0 0 var(--s-5);
   font-size: 15px;
   font-weight: 600;
@@ -419,6 +406,14 @@ body[data-route='today'] #app {
   padding: var(--s-3) var(--s-4);
 }
 
+/* Practice with nothing to practise. */
+.today-screen {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-6);
+}
+
 .today-finished {
   font-size: 16px;
   color: var(--ink-soft);
@@ -426,132 +421,752 @@ body[data-route='today'] #app {
 }
 
 .screen-title {
-  font-size: 24px;
-  font-weight: 500;
-  margin: 0 0 var(--s-5);
-}
-
-.screen-title-sm {
-  font-size: 16px;
-  font-weight: 500;
-  color: var(--ink-soft);
-  margin: var(--s-7) 0 var(--s-3);
-}
-
-.add-word-top {
-  display: flex;
-  align-items: center;
-  gap: var(--s-3);
-  margin-bottom: var(--s-5);
-}
-
-.add-word-top .screen-title {
+  font-family: var(--font-display);
+  font-size: 34px;
+  font-weight: 600;
+  line-height: 1.15;
   margin: 0;
 }
 
-.icon-close {
-  width: 32px;
-  height: 32px;
-  flex-shrink: 0;
-  font-family: inherit;
-  font-size: 22px;
-  line-height: 1;
-  color: var(--ink-soft);
-  background: none;
-  border: none;
-  cursor: pointer;
-  display: flex;
+/* Controls shared by Words, the sheet and the data section. */
+.btn-primary {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-}
-
-.add-word-paste {
-  margin-bottom: var(--s-5);
-}
-
-.field textarea {
+  font-family: inherit;
   font-size: 16px;
-  line-height: 1.5;
-  resize: vertical;
+  font-weight: 600;
+  text-decoration: none;
+  color: var(--surface);
+  background: var(--cobalt);
+  border: none;
+  border-radius: var(--r-pill);
+  padding: var(--s-3) var(--s-5);
+  min-height: 44px;
+  cursor: pointer;
 }
 
-.paste-toolbar {
-  display: flex;
-  justify-content: space-between;
-}
-
-.paste-rows {
-  list-style: none;
-  margin: 0 0 var(--s-2);
-  padding: 0;
-}
-
-.paste-row {
-  display: grid;
-  grid-template-columns: 32px 1fr 1fr 44px;
+.btn-outline {
+  display: inline-flex;
   align-items: center;
-  column-gap: var(--s-2);
-  padding: var(--s-2) 0;
-  border-bottom: 1px solid var(--line);
+  justify-content: center;
+  gap: var(--s-2);
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 0 var(--s-4);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--cobalt);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-tile);
+  cursor: pointer;
 }
 
-.paste-head {
+.btn-outline .icon {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2;
+}
+
+.btn-outline-danger {
+  color: var(--bole);
+}
+
+.btn-quiet {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-family: inherit;
   font-size: 13px;
   font-weight: 500;
   color: var(--ink-soft);
+  background: none;
+  border: none;
+  padding: var(--s-2);
+  cursor: pointer;
 }
 
-.paste-tick {
-  display: flex;
-  align-items: center;
+.btn-danger {
   min-height: 44px;
+  padding: var(--s-3) var(--s-4);
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--surface);
+  background: var(--bole);
+  border: none;
+  border-radius: var(--r-pill);
+  cursor: pointer;
 }
 
-.paste-tick input {
-  width: 20px;
-  height: 20px;
+.btn-primary:disabled,
+.btn-danger:disabled,
+.sheet-foot .btn-main:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.btn-primary:focus-visible,
+.btn-outline:focus-visible,
+.btn-quiet:focus-visible,
+.btn-danger:focus-visible,
+.chip:focus-visible,
+.segment:focus-visible,
+.sheet-close:focus-visible,
+.paste-swap:focus-visible,
+.box-bar:focus-visible,
+.data-action:focus-visible,
+.data-file-label:focus-within {
+  outline: 2px solid var(--cobalt);
+  outline-offset: 2px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+
+.field-label {
   margin: 0;
-  accent-color: var(--cobalt);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.field-hint {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.warning-text {
+  color: var(--bole);
 }
 
 /* 16px is the smallest size iOS does not zoom into on focus. */
-.paste-input {
+.field input,
+.field textarea {
   width: 100%;
-  min-width: 0;
-  min-height: 44px;
+  min-height: 48px;
+  padding: var(--s-3) var(--s-4);
   font-family: inherit;
   font-size: 16px;
   color: var(--ink);
   background: var(--surface);
-  border: 1px solid var(--line-firm);
-  border-radius: var(--r-sm);
-  padding: var(--s-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-input);
 }
 
-.paste-input:focus,
-.paste-swap:focus-visible {
+.field input:focus,
+.field textarea:focus,
+.tag-field:focus-within,
+.search-field:focus-within {
   outline: 2px solid var(--cobalt);
-  outline-offset: 1px;
+  outline-offset: -1px;
 }
 
-.paste-row-off .paste-input {
-  color: var(--ink-faint);
+.form-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
+  margin-top: var(--s-2);
 }
 
-.paste-swap {
-  min-height: 44px;
+.pill {
+  display: inline-flex;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-soft);
+  background: var(--surface);
+  border: 1px solid var(--line-firm);
+  border-radius: var(--r-pill);
+  padding: var(--s-1) var(--s-4);
+}
+
+/* Words */
+body[data-route='words'] .page-title {
+  margin-bottom: var(--s-4);
+}
+
+.search-field {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 48px;
+  padding: 0 var(--s-4);
+  color: var(--ink-soft);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-input);
+}
+
+.search-field .icon {
+  width: 20px;
+  height: 20px;
+}
+
+.search-field input {
+  flex: 1;
+  min-width: 0;
+  min-height: 46px;
+  padding: 0;
   font-family: inherit;
-  font-size: 20px;
-  color: var(--cobalt);
+  font-size: 16px;
+  color: var(--ink);
   background: none;
   border: none;
+  outline: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.search-field input::placeholder {
+  color: var(--ink-soft);
+}
+
+/* Runs to the screen edges, so a chip cut off there shows there are more. */
+.chips {
+  display: flex;
+  gap: var(--s-2);
+  margin: 0 calc(-1 * var(--screen-pad));
+  padding: var(--s-3) var(--screen-pad);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.chips::-webkit-scrollbar {
+  display: none;
+}
+
+.chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  flex-shrink: 0;
+  min-height: 36px;
+  padding: 0 var(--s-4);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
   cursor: pointer;
 }
 
-.paste-note {
-  grid-column: 2 / -1;
+/* 36px to look at, 44px to hit. */
+.chip::after {
+  content: '';
+  position: absolute;
+  inset: -5px 0;
+}
+
+.chip[aria-pressed='true'] {
+  font-weight: 600;
+  color: var(--surface);
+  background: var(--cobalt);
+  border-color: var(--cobalt);
+}
+
+.chip .icon {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.5;
+}
+
+.word-group {
   margin: var(--s-1) 0 0;
   font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.word-list {
+  list-style: none;
+  margin: 0 0 var(--s-5);
+  padding: 0;
+}
+
+.word-list > li {
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.word-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-4);
+  width: 100%;
+  height: 62px;
+  padding: 0;
+  font-family: inherit;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.word-row:focus-visible {
+  outline: 2px solid var(--cobalt);
+  outline-offset: -2px;
+  border-radius: var(--r-tile);
+}
+
+.word-row-text {
+  min-width: 0;
+}
+
+.word-tr,
+.word-en {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.word-tr {
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.word-en {
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--ink-soft);
+}
+
+.word-boxes {
+  display: grid;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.mini-box {
+  display: flex;
+  gap: 3px;
+}
+
+.mini-box i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--line);
+}
+
+.mini-box .filled {
+  background: var(--cobalt);
+}
+
+.word-mastered {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  flex-shrink: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--turq-deep);
+}
+
+.word-mastered .icon {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2.25;
+}
+
+.word-detail {
+  margin: 0 0 var(--s-4);
+  padding: var(--s-4);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-answer);
+}
+
+.word-detail-example {
+  margin: 0 0 var(--s-3);
+  font-size: 15px;
+}
+
+.word-detail-row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s-3);
+  margin: 0;
+  padding: var(--s-1) 0;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.word-detail-row span:last-child {
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.word-detail-actions {
+  display: flex;
+  gap: var(--s-2);
+  margin-top: var(--s-3);
+}
+
+.word-detail-actions .btn-outline {
+  flex: 1;
+}
+
+.word-list-empty {
+  margin: var(--s-5) 0;
+  font-size: 15px;
+  color: var(--ink-soft);
+}
+
+.word-list-more {
+  width: 100%;
+}
+
+/* Sheet. The dialog follows the visible area (sheet.js), so the panel stays
+   above the keyboard; the dimming layer always covers the whole screen. */
+.sheet-open {
+  overflow: hidden;
+}
+
+.sheet {
+  position: fixed;
+  inset: var(--visible-top, 0) 0 auto;
+  width: 100%;
+  max-width: none;
+  height: var(--visible-height, 100dvh);
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  color: var(--ink);
+  background: none;
+  border: none;
+}
+
+.sheet::backdrop {
+  background: none;
+}
+
+.sheet-dim {
+  position: fixed;
+  inset: 0;
+  background: var(--dim);
+  opacity: var(--dim-strength);
+  touch-action: none;
+  animation: sheet-dim-in 360ms ease-out;
+  transition: opacity 220ms ease-in;
+}
+
+/* The strip left above the panel is also the background one taps to close.
+   The shadow is more paper below the panel: the opening spring overshoots,
+   and would otherwise show a gap at the bottom edge. */
+.sheet-panel {
+  position: absolute;
+  inset: calc(env(safe-area-inset-top) + var(--s-6)) 0 0;
+  display: flex;
+  flex-direction: column;
+  max-width: 480px;
+  margin: 0 auto;
+  background: var(--paper);
+  border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+  box-shadow: 0 64px 0 var(--paper);
+  animation: sheet-in 360ms cubic-bezier(0.3, 1.25, 0.4, 1);
+  transition: transform 220ms ease-out;
+}
+
+.sheet-dragging {
+  transition: none;
+}
+
+.sheet-closing .sheet-dim {
+  opacity: 0;
+}
+
+.sheet-closing .sheet-panel {
+  transform: translateY(calc(100% + 64px));
+  transition: transform 220ms ease-in;
+}
+
+@keyframes sheet-in {
+  from { transform: translateY(100%); }
+}
+
+@keyframes sheet-dim-in {
+  from { opacity: 0; }
+}
+
+.sheet-handle {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 28px 20px var(--s-3);
+  touch-action: none;
+  cursor: grab;
+}
+
+.sheet-handle::before {
+  content: '';
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  width: 40px;
+  height: 4px;
+  margin-left: -20px;
+  background: var(--line-firm);
+  border-radius: var(--r-pill);
+}
+
+.sheet-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.sheet-close {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--ink);
+  background: var(--line-soft);
+  border: none;
+  border-radius: var(--r-pill);
+  cursor: pointer;
+}
+
+.sheet-close .icon {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2.25;
+}
+
+.sheet-content,
+.sheet-body,
+.sheet-pane {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.segments {
+  display: flex;
+  flex-shrink: 0;
+  margin: 0 20px var(--s-2);
+  padding: 3px;
+  background: var(--line-soft);
+  border-radius: var(--r-tile);
+}
+
+.segment {
+  flex: 1;
+  min-height: 38px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink-soft);
+  background: none;
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.segment[aria-pressed='true'] {
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--surface);
+}
+
+.sheet-scroll {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  min-height: 0;
+  padding: var(--s-1) 20px var(--s-4);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.sheet-scroll > * {
+  flex-shrink: 0;
+}
+
+.sheet-foot {
+  display: grid;
+  gap: var(--s-2);
+  flex-shrink: 0;
+  padding: var(--s-3) 20px calc(env(safe-area-inset-bottom) + var(--s-4));
+}
+
+/* Paste a list. 13px shows more of the list, but iOS zooms into a focused
+   field smaller than 16px, so the box grows its text while in use. */
+.field #paste-text {
+  height: 96px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.5;
+  resize: none;
+}
+
+.field #paste-text:focus {
+  font-size: 16px;
+}
+
+.paste-empty,
+.paste-result {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--s-3);
+}
+
+.paste-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  min-height: 44px;
+}
+
+.paste-found {
+  margin: 0;
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+
+.paste-found b {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.paste-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-answer);
+}
+
+.paste-row {
+  display: grid;
+  grid-template-columns: 48px 33% minmax(0, 1fr) auto;
+  align-items: center;
+  min-height: 51px;
+}
+
+.paste-row + .paste-row {
+  border-top: 1px solid var(--line-soft);
+}
+
+.paste-tick {
+  position: relative;
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  cursor: pointer;
+}
+
+.paste-tick input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.paste-tick span {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  color: transparent;
+  background: var(--surface);
+  border: 1.5px solid var(--line-firm);
+  border-radius: var(--r-slot);
+}
+
+.paste-tick .icon {
+  width: 14px;
+  height: 14px;
+  stroke-width: 3;
+}
+
+.paste-tick input:checked + span {
+  color: var(--surface);
+  background: var(--cobalt);
+  border-color: var(--cobalt);
+}
+
+.paste-tick input:focus-visible + span {
+  outline: 2px solid var(--cobalt);
+  outline-offset: 2px;
+}
+
+.paste-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--s-2) 0 0;
+  font-family: inherit;
+  font-size: 16px;
+  color: var(--ink-soft);
+  text-overflow: ellipsis;
+  background: none;
+  border: none;
+  border-radius: 0;
+  outline: none;
+}
+
+.paste-input-tr {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+/* Drawn inside, so starting to type does not nudge the row. */
+.paste-input:focus {
+  box-shadow: inset 0 -2px 0 var(--cobalt);
+}
+
+.paste-row-off .paste-input {
+  color: var(--ink-soft);
+}
+
+.paste-swap {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  color: var(--ink-soft);
+  background: none;
+  border: none;
+  border-radius: var(--r-tile);
+  cursor: pointer;
+}
+
+.paste-swap .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.paste-note {
+  padding: 0 var(--s-3) 0 var(--s-1);
+  font-size: 12px;
   color: var(--ink-soft);
 }
 
@@ -563,347 +1178,197 @@ body[data-route='today'] #app {
   overflow-wrap: anywhere;
 }
 
-/* Shared "this is a tappable action" look: a bordered row with a trailing
-   arrow. */
-.action-row {
+.tag-field {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: var(--s-3);
-  width: 100%;
+  min-height: 48px;
+  padding: 0 var(--s-4);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-input);
+}
+
+.tag-field input {
+  flex: 1;
+  min-width: 0;
+  min-height: 46px;
+  padding: 0;
   font-family: inherit;
   font-size: 16px;
-  font-weight: 500;
   color: var(--ink);
-  text-align: left;
-  background: var(--surface);
-  border: 1px solid var(--line-firm);
-  border-radius: var(--r-md);
-  padding: var(--s-4);
-  min-height: 52px;
-  cursor: pointer;
-}
-
-.action-row-arrow::after {
-  content: '\203A';
-  font-size: 22px;
-  line-height: 1;
-  color: var(--ink-faint);
-  flex-shrink: 0;
-}
-
-.word-form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-4);
-}
-
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-1);
-}
-
-.field-label {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--ink-soft);
-}
-
-.field-hint {
-  font-size: 13px;
-  color: var(--ink-faint);
-}
-
-.field input,
-.field textarea {
-  font-family: inherit;
-  font-size: 20px;
-  font-weight: 400;
-  color: var(--ink);
-  background: var(--surface);
-  border: 1px solid var(--line-firm);
-  border-radius: var(--r-md);
-  padding: var(--s-3) var(--s-4);
-  min-height: 44px;
-}
-
-.field input:focus,
-.field textarea:focus {
-  outline: 2px solid var(--cobalt);
-  outline-offset: 1px;
-}
-
-.form-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--s-4);
-  margin-top: var(--s-2);
-}
-
-.btn-primary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-family: inherit;
-  font-size: 16px;
-  font-weight: 500;
-  text-decoration: none;
-  color: var(--surface);
-  background: var(--cobalt);
-  border: none;
-  border-radius: var(--r-md);
-  padding: var(--s-3) var(--s-5);
-  min-height: 44px;
-  cursor: pointer;
-}
-
-.btn-primary:disabled {
-  background: var(--line-firm);
-  cursor: default;
-}
-
-.btn-primary:focus-visible {
-  outline: 2px solid var(--cobalt);
-  outline-offset: 2px;
-}
-
-.btn-quiet {
-  display: inline-flex;
-  align-items: center;
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--ink-soft);
-  text-decoration: none;
   background: none;
   border: none;
-  padding: var(--s-2);
-  cursor: pointer;
+  outline: none;
 }
 
-.search-input {
-  font-family: inherit;
-  font-size: 16px;
-  font-weight: 400;
-  color: var(--ink);
-  background: var(--surface);
-  border: 1px solid var(--line-firm);
-  border-radius: var(--r-md);
-  padding: var(--s-3) var(--s-4);
-  min-height: 44px;
-  width: 100%;
-  margin-bottom: var(--s-3);
-}
-
-.search-input:focus {
-  outline: 2px solid var(--cobalt);
-  outline-offset: 1px;
-}
-
-.level-tab {
-  flex-shrink: 0;
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--ink-soft);
-  background: var(--surface);
-  border: 1px solid var(--line-firm);
-  border-radius: 999px;
-  padding: var(--s-2) var(--s-3);
-  min-height: 32px;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.level-tab-active {
-  color: var(--surface);
-  background: var(--cobalt);
-  border-color: var(--cobalt);
-}
-
-.progress-filters {
+/* Progress */
+.mastered-total {
   display: flex;
-  gap: var(--s-2);
-  margin-top: var(--s-3);
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding: 20px;
+  color: var(--surface);
+  background: var(--turq-deep);
+  border-radius: var(--r-card);
 }
 
-.progress-summary {
-  font-size: 13px;
-  color: var(--ink-soft);
-  margin: var(--s-3) 0 0;
+.mastered-total p {
+  margin: 0;
 }
 
-.filter-chip {
-  display: inline-flex;
-  align-items: center;
-  font-family: inherit;
-  font-size: 13px;
+.mastered-total-count {
+  font-size: 15px;
   font-weight: 500;
-  color: var(--cobalt);
-  background: var(--cobalt-dim);
-  border: none;
-  border-radius: 999px;
+  line-height: 1.3;
+}
+
+.mastered-total-count b {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 56px;
+  font-weight: 600;
+  line-height: 1;
+  margin-bottom: var(--s-1);
+}
+
+.mastered-total-month {
+  flex-shrink: 0;
   padding: var(--s-1) var(--s-3);
-  margin-bottom: var(--s-3);
-  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--turq-deep);
+  background: var(--surface);
+  border-radius: var(--r-pill);
 }
 
-.word-list-more {
-  text-align: center;
-  padding: var(--s-2) 0;
+.progress-section {
+  margin-top: var(--s-5);
 }
 
-.word-list {
+.box-bars,
+.class-rows {
   list-style: none;
   margin: 0;
   padding: 0;
-  border-top: 1px solid var(--line);
 }
 
-.word-row {
+.box-bar {
+  display: grid;
+  grid-template-columns: 44px 1fr 28px;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: 46px;
+  font-size: 13px;
+  color: var(--ink-soft);
+  text-decoration: none;
+  border-radius: var(--r-tile);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.box-bar b {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+  text-align: right;
+}
+
+.box-bar-track {
+  height: 24px;
+  overflow: hidden;
+  background: var(--line-soft);
+  border-radius: var(--r-slot);
+}
+
+.box-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--r-slot);
+}
+
+.box-bar-fill-1 { background: var(--cobalt); }
+.box-bar-fill-2 { background: var(--cobalt-2); }
+.box-bar-fill-3 { background: var(--bar-3); }
+.box-bar-fill-4 { background: var(--bar-4); }
+.box-bar-fill-5 { background: var(--bar-5); }
+
+.class-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--s-3);
-  width: 100%;
-  padding: var(--s-3) 0;
-  border-bottom: 1px solid var(--line);
-  font-family: inherit;
-  background: none;
-  border-left: none;
-  border-right: none;
-  border-top: none;
-  text-align: left;
-  cursor: pointer;
+  gap: var(--s-4);
+  min-height: 57px;
+  padding: var(--s-2) 0;
+  border-bottom: 1px solid var(--line-soft);
 }
 
-.word-row-text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
+.class-row p {
+  flex-shrink: 0;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--ink-soft);
 }
 
-.word-tr {
-  font-size: 16px;
+.class-row b {
+  display: block;
+  font-size: 15px;
+  font-weight: 600;
   color: var(--ink);
 }
 
-.word-en {
-  font-size: 13px;
-  color: var(--ink-soft);
-}
-
-.word-row-levels {
+/* At most 16 marks to a line; a longer class wraps. */
+.class-strip {
   display: flex;
-  flex-direction: column;
-  gap: var(--s-1);
-  align-items: flex-end;
-  flex-shrink: 0;
-}
-
-.word-level-box {
-  display: flex;
+  flex-wrap: wrap;
   gap: 2px;
+  max-width: 126px;
 }
 
-.word-level-dot {
-  width: 8px;
-  height: 8px;
+.class-strip i {
+  width: 6px;
+  height: 18px;
+  background: var(--line);
   border-radius: 2px;
-  border: 1px solid var(--line-firm);
 }
 
-.word-level-dot.filled {
-  background: var(--cobalt);
-  border-color: var(--cobalt);
+.class-strip .on {
+  background: var(--turquoise);
 }
 
-.word-level-mark {
-  color: var(--turquoise);
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 8px;
+/* Data: a quiet section in increasing order of danger. */
+.data-section {
+  margin-top: var(--s-7);
 }
 
-.word-detail {
-  background: var(--surface);
-  border: 1px solid var(--cobalt);
-  border-radius: var(--r-md);
-  padding: var(--s-3) var(--s-4);
-  margin: var(--s-1) 0 var(--s-3);
-}
-
-.word-detail-example {
-  font-size: 13px;
-  font-style: italic;
-  color: var(--ink-faint);
-  margin: 0 0 var(--s-2);
-}
-
-.word-detail-row {
-  display: flex;
-  justify-content: space-between;
-  font-size: 13px;
-  color: var(--ink-soft);
-  padding: 3px 0;
-}
-
-.word-detail-actions {
-  display: flex;
-  gap: var(--s-3);
-  margin-top: var(--s-3);
-}
-
-.link-btn {
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--cobalt);
-  background: none;
-  border: none;
-  padding: var(--s-1);
-  cursor: pointer;
-  min-height: 44px;
-}
-
-.link-btn-danger {
-  color: var(--bole);
-}
-
-.word-list-empty {
-  color: var(--ink-faint);
-  font-size: 13px;
-  padding: var(--s-3) 0;
-}
-
-/* Data: a quiet section, deliberately unlike the bordered .action-row
-   look used elsewhere — plain text actions in increasing order of danger,
-   nothing bordered until you commit to the dangerous one. */
-.data-screen {
-  color: var(--ink-soft);
+.data-section > .field-hint {
+  margin-top: var(--s-2);
 }
 
 .data-action {
-  display: block;
+  display: flex;
+  align-items: center;
   width: 100%;
+  min-height: 52px;
+  margin-top: var(--s-3);
+  padding: 0 var(--s-4);
   font-family: inherit;
-  font-size: 16px;
-  font-weight: 500;
+  font-size: 15px;
+  font-weight: 600;
   color: var(--ink);
   text-align: left;
   background: var(--surface);
-  border: 1px solid var(--line-firm);
-  border-radius: var(--r-md);
-  padding: var(--s-4);
-  min-height: 52px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-input);
   cursor: pointer;
-  margin-top: var(--s-3);
 }
 
 .data-danger {
   color: var(--bole);
-  border-color: var(--bole);
 }
 
 .data-file-label {
@@ -931,93 +1396,34 @@ body[data-route='today'] #app {
 
 .cbx-row {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--s-2);
+  min-height: 44px;
   font-size: 13px;
   color: var(--ink-soft);
-  margin: var(--s-3) 0;
+}
+
+.cbx-row input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--cobalt);
 }
 
 .danger-panel {
-  background: var(--bole-dim);
-  border: 1px solid var(--bole);
-  border-radius: var(--r-md);
-  padding: var(--s-4);
   margin-top: var(--s-2);
+  padding: var(--s-4);
+  background: var(--bole-dim);
+  border-radius: var(--r-input);
 }
 
 .danger-panel p {
-  font-size: 13px;
-  color: var(--ink);
   margin: 0 0 var(--s-3);
-}
-
-.level-bars {
-  display: flex;
-  align-items: flex-end;
-  gap: 4px;
-  height: 80px;
-}
-
-.level-bar {
-  flex: 1;
-  min-height: 2px;
-  background: var(--cobalt);
-  border-radius: var(--r-sm) var(--r-sm) 0 0;
-  border: none;
-  margin: 0;
-  padding: 0;
-  cursor: pointer;
-}
-
-.level-bar:focus-visible {
-  outline: 2px solid var(--cobalt);
-  outline-offset: 2px;
-}
-
-.level-bar-labels {
-  display: flex;
-  gap: 4px;
-  margin-top: var(--s-1);
-}
-
-.level-bar-labels span {
-  flex: 1;
-  text-align: center;
-  font-size: 12px;
-  color: var(--ink-soft);
-}
-
-.pill {
-  display: inline-flex;
-  align-items: center;
   font-size: 13px;
-  font-weight: 500;
-  color: var(--ink-soft);
-  background: var(--surface);
-  border: 1px solid var(--line-firm);
-  border-radius: 999px;
-  padding: var(--s-1) var(--s-4);
 }
 
-.warning-text {
-  color: var(--bole);
-}
-
-.btn-danger {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-family: inherit;
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--bole);
-  background: var(--surface);
-  border: 1px solid var(--bole);
-  border-radius: var(--r-md);
-  padding: var(--s-3) var(--s-4);
-  min-height: 44px;
-  cursor: pointer;
+.danger-panel .field {
+  margin: var(--s-4) 0 var(--s-3);
 }
 
 /* Review. One frame for every kind of entry. Nothing in it may move between

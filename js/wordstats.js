@@ -61,10 +61,66 @@ export function classDate(tag) {
   return tag.match(CLASS_TAG)?.[1] ?? null;
 }
 
+function classTags(word) {
+  return String(word.tags || '')
+    .split(',')
+    .map(t => t.trim())
+    .filter(classDate);
+}
+
+// Dates are written year first, so text order is date order.
+function newestFirst(tags) {
+  return [...new Set(tags)].sort().reverse();
+}
+
+// Sections for the Words list: newest class first, words with no class last.
+// Someone reading a list expects each word once, so a word that came up in
+// two classes goes under the newer one.
+export function groupByClass(words) {
+  const groups = new Map();
+  words.forEach(w => {
+    const tag = newestFirst(classTags(w))[0] ?? null;
+    if (!groups.has(tag)) groups.set(tag, []);
+    groups.get(tag).push(w);
+  });
+  const order = newestFirst([...groups.keys()].filter(Boolean));
+  if (groups.has(null)) order.push(null);
+  return order.map(tag => ({ tag, date: tag && classDate(tag), words: groups.get(tag) }));
+}
+
+// Totals per class, newest first. Unlike groupByClass, a word counts in every
+// class it is tagged with, so a class keeps its full size.
+export function classTotals(words, cardsByWord) {
+  return newestFirst(words.flatMap(classTags)).map(tag => {
+    const members = words.filter(w => hasTag(w, tag));
+    return {
+      tag,
+      date: classDate(tag),
+      count: members.length,
+      mastered: members.filter(w => boxOf(cardsByWord.get(w.id)) === BOX_DONE).length
+    };
+  });
+}
+
+// Words first mastered in the month of `today`. The second direction follows
+// later and must not count the word again. A word that failed its six-month
+// check keeps its old date but is no longer mastered, so it is left out.
+export function masteredInMonth(words, cardsByWord, today) {
+  const month = today.slice(0, 7);
+  return words.filter(w => {
+    const cards = cardsByWord.get(w.id);
+    if (boxOf(cards) !== BOX_DONE) return false;
+    const first = bothCards(cards)
+      .filter(c => c.level >= LEVEL_MASTERED && c.mastered_at)
+      .map(c => c.mastered_at)
+      .sort()[0];
+    return first?.slice(0, 7) === month;
+  }).length;
+}
+
 export function latestClass(words, cardsByWord) {
-  const tags = words.flatMap(w => String(w.tags || '').split(',').map(t => t.trim())).filter(classDate);
-  if (tags.length === 0) return null;
-  const tag = tags.reduce((latest, t) => (t > latest ? t : latest));
+  const [tag] = newestFirst(words.flatMap(classTags));
+  if (!tag) return null;
   const members = words.filter(w => hasTag(w, tag));
   return {
     tag,

@@ -1,6 +1,4 @@
 import {
-  addWord,
-  updateWord,
   softDeleteWord,
   listWords,
   listCards,
@@ -13,154 +11,76 @@ import {
   deleteAllData
 } from '../db.js';
 import { normalise } from '../matcher.js';
-import { LEVEL_MASTERED } from '../scheduler.js';
-import { BOX_DONE, boxOf, classDate, hasTag, isSlipping } from '../wordstats.js';
-import { firstAlt, escapeHtml, formatShortDate, groupCardsByWord } from './format.js';
-import { returnToTab } from './nav.js';
+import { LEVEL_MASTERED, LEVEL_NEW, todayString } from '../scheduler.js';
+import { BOXES, BOX_DONE, BOX_NEW, boxOf, classDate, groupByClass, hasTag, isSlipping } from '../wordstats.js';
+import { openEditSheet } from './addsheet.js';
+import { firstAlt, escapeHtml, classLabel, formatShortDate, groupCardsByWord } from './format.js';
+import { ICONS } from './icons.js';
+import { takeMessageHtml } from './nav.js';
 import { wordsToCsv, csvToRows, parseImportRow } from '../backup.js';
 
 const STALE_BACKUP_DAYS = 14;
 const PAGE_SIZE = 50;
 
-function miniLevelHtml(card) {
-  if (!card || card.level >= LEVEL_MASTERED) {
-    return '<span class="word-level-mark" title="Mastered">&#10003;</span>';
-  }
-  const filled = Math.max(0, Math.min(5, card.level));
-  return `
-    <span class="word-level-box" title="Level ${card.level}">
-      ${Array.from({ length: 5 }, (_, i) => `<span class="word-level-dot${i < filled ? ' filled' : ''}"></span>`).join('')}
-    </span>
-  `;
+const CHIPS = [
+  { label: 'All', filter: null },
+  { label: 'Learning', filter: { type: 'learning' } },
+  { label: 'Mastered', filter: { type: 'mastered' } },
+  { label: 'Slipping', filter: { type: 'slipping' } }
+];
+
+// One row of five: the card's Leitner box in miniature.
+function miniBoxHtml(card) {
+  const level = card?.level ?? LEVEL_NEW;
+  return `<span class="mini-box">${BOXES.map(b => `<i${b === level ? ' class="filled"' : ''}></i>`).join('')}</span>`;
+}
+
+function progressHtml(cards) {
+  if (boxOf(cards) === BOX_DONE) return `<span class="word-mastered">${ICONS.tick}Mastered</span>`;
+  const label = `${directionLabel(cards.tr_to_en)} from Turkish, ${directionLabel(cards.en_to_tr).toLowerCase()} from English`;
+  return `<span class="word-boxes" role="img" aria-label="${label}">${miniBoxHtml(cards.tr_to_en)}${miniBoxHtml(cards.en_to_tr)}</span>`;
 }
 
 function directionLabel(card) {
-  if (!card) return 'Not started';
-  if (card.level >= LEVEL_MASTERED) return 'Mastered';
-  if (!card.due_at) return `Level ${card.level}`;
-  return `Level ${card.level} &middot; due ${formatShortDate(card.due_at)}`;
+  if (!card || card.level === LEVEL_NEW) return 'Not met yet';
+  return card.level >= LEVEL_MASTERED ? 'Mastered' : `Box ${card.level}`;
 }
 
-// Set by requestEditWord() just before navigating to #/add, read once by
-// renderAddWordPage on the way in — the router only passes a root element,
-// not params, so this is the hand-off between the word list and the page.
-let pendingEditWord = null;
-
-function requestEditWord(word) {
-  pendingEditWord = word;
-  location.hash = '#/add';
+function directionDetail(card) {
+  return directionLabel(card) + (card?.due_at ? ` · due ${formatShortDate(card.due_at)}` : '');
 }
 
-// The same hand-off for Today and Progress, which open Words already
-// filtered. { type: 'level', level } | { type: 'tag', tag } |
-// { type: 'mastered' } | { type: 'struggling' }
+// The hand-off for Today and Progress, which open Words already filtered: the
+// router only passes a root element, not params. { type: 'level', level } |
+// { type: 'tag', tag } | { type: 'learning' | 'mastered' | 'slipping' }
 let pendingFilter = null;
 
 export function requestWordFilter(filter) {
   pendingFilter = filter;
 }
 
-// A full-page route (like Session/Practice), not an inline panel — the tab
-// bar's Add opens it, and Save/Cancel return to the tab it came from. One word (or edit) per visit, not a bulk-entry queue.
-export async function renderAddWordPage(root) {
-  const editingWord = pendingEditWord;
-  pendingEditWord = null;
-
-  root.innerHTML = `
-    <div class="screen add-word-screen">
-      <div class="add-word-top">
-        <button type="button" class="icon-close" id="add-word-close" aria-label="Cancel">&times;</button>
-        <h1 class="screen-title">${editingWord ? 'Edit word' : 'Add a new word'}</h1>
-      </div>
-      ${editingWord ? '' : '<button type="button" class="action-row action-row-arrow add-word-paste" id="add-word-paste">Paste a list</button>'}
-      <form id="word-form" class="word-form" novalidate>
-        <label class="field">
-          <span class="field-label">Turkish</span>
-          <input id="f-tr" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" required>
-          <span class="field-hint">Separate accepted alternatives with | — the first is canonical</span>
-        </label>
-        <label class="field">
-          <span class="field-label">English</span>
-          <input id="f-en" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" required>
-          <span class="field-hint">Separate accepted alternatives with | — the first is canonical</span>
-        </label>
-        <label class="field">
-          <span class="field-label">Example (optional)</span>
-          <input id="f-example" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
-        </label>
-        <label class="field">
-          <span class="field-label">Tags (optional)</span>
-          <input id="f-tags" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
-          <span class="field-hint">Comma-separated</span>
-        </label>
-        <div class="form-actions">
-          <button type="submit" class="btn-primary" id="f-save">${editingWord ? 'Save changes' : 'Save'}</button>
-          <button type="button" class="btn-quiet" id="f-cancel">Cancel</button>
-        </div>
-      </form>
-    </div>
-  `;
-
-  const form = root.querySelector('#word-form');
-  const trInput = root.querySelector('#f-tr');
-  const enInput = root.querySelector('#f-en');
-  const exampleInput = root.querySelector('#f-example');
-  const tagsInput = root.querySelector('#f-tags');
-
-  if (editingWord) {
-    trInput.value = editingWord.tr;
-    enInput.value = editingWord.en;
-    exampleInput.value = editingWord.example || '';
-    tagsInput.value = editingWord.tags || '';
-  }
-
-  root.querySelector('#add-word-close').addEventListener('click', returnToTab);
-  root.querySelector('#f-cancel').addEventListener('click', returnToTab);
-  root.querySelector('#add-word-paste')?.addEventListener('click', () => {
-    location.hash = '#/paste';
-  });
-
-  form.addEventListener('submit', async e => {
-    e.preventDefault();
-    const tr = trInput.value.trim();
-    const en = enInput.value.trim();
-    const example = exampleInput.value.trim();
-    const tags = tagsInput.value.trim();
-    if (!tr || !en) return;
-
-    const words = await listWords();
-    const trKey = normalise(firstAlt(tr));
-    const duplicate = words.find(w => w.id !== editingWord?.id && normalise(firstAlt(w.tr)) === trKey);
-    if (duplicate && !confirm(`${firstAlt(tr)} already exists. Save anyway?`)) return;
-
-    if (editingWord) {
-      await updateWord(editingWord.id, { tr, en, example, tags });
-    } else {
-      await addWord({ tr, en, example, tags });
-    }
-    returnToTab();
-  });
-
-  trInput.focus();
-}
-
-// Search, then the list. Rows expand in place — the page position is the
-// user's context, and navigating to a detail route would lose it.
+// Search, filters, then the list. Rows expand in place — the page position is
+// the user's context, and navigating to a detail route would lose it.
 export async function renderWords(root) {
+  const today = todayString();
   root.innerHTML = `
+    ${takeMessageHtml()}
     <div class="section-head">
       <h1 class="page-title">Words</h1>
       <p class="section-meta" id="words-count"></p>
     </div>
-    <input id="word-search" class="search-input" type="search" placeholder="Search Turkish or English" aria-label="Search words" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
-    <div id="active-filter"></div>
-    <ul id="word-list" class="word-list"></ul>
+    <label class="search-field">
+      ${ICONS.search}
+      <input id="word-search" type="search" placeholder="Search Turkish or English" aria-label="Search words" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+    </label>
+    <div class="chips" id="word-chips" role="group" aria-label="Show"></div>
+    <div id="word-list"></div>
   `;
 
   const wordsCount = root.querySelector('#words-count');
   const list = root.querySelector('#word-list');
   const searchInput = root.querySelector('#word-search');
-  const activeFilterEl = root.querySelector('#active-filter');
+  const chipsEl = root.querySelector('#word-chips');
 
   let allWords = [];
   let cardsByWord = new Map();
@@ -178,90 +98,97 @@ export async function renderWords(root) {
 
   function matchesFilter(word) {
     if (!filter) return true;
-    const cards = cardsByWord.get(word.id);
-    if (filter.type === 'level') return boxOf(cards) === filter.level;
     if (filter.type === 'tag') return hasTag(word, filter.tag);
-    if (filter.type === 'mastered') return boxOf(cards) === BOX_DONE;
-    return isSlipping(cards);
+    const cards = cardsByWord.get(word.id);
+    if (filter.type === 'slipping') return isSlipping(cards);
+    const box = boxOf(cards);
+    if (filter.type === 'level') return box === filter.level;
+    if (filter.type === 'mastered') return box === BOX_DONE;
+    return box !== BOX_NEW && box !== BOX_DONE;
   }
 
-  function filterLabel() {
-    if (filter.type === 'level') return `Box ${filter.level}`;
-    if (filter.type === 'tag') return `Class &middot; ${formatShortDate(classDate(filter.tag))}`;
-    if (filter.type === 'mastered') return 'Mastered';
-    return 'Struggling';
-  }
-
-  function renderActiveFilter() {
-    if (!filter) {
-      activeFilterEl.innerHTML = '';
-      return;
-    }
-    activeFilterEl.innerHTML = `<button type="button" class="filter-chip" id="clear-filter">${filterLabel()} &times;</button>`;
-    root.querySelector('#clear-filter').addEventListener('click', () => {
-      filter = null;
-      showAll = false;
-      renderActiveFilter();
-      renderList();
-    });
+  // A box or a class has no chip of its own. It gets one, in front, only
+  // while it is on; tapping it clears it.
+  function renderChips() {
+    const special = filter?.type === 'level' || filter?.type === 'tag';
+    const specialLabel = special && (filter.type === 'level' ? `Box ${filter.level}` : classLabel(classDate(filter.tag), today));
+    chipsEl.innerHTML =
+      (special ? `<button type="button" class="chip" aria-pressed="true" data-chip="0">${specialLabel}${ICONS.cross}</button>` : '') +
+      CHIPS.map(({ label, filter: f }, i) => {
+        const on = !special && (f?.type ?? null) === (filter?.type ?? null);
+        return `<button type="button" class="chip" aria-pressed="${on}" data-chip="${i}">${label}${f ? '' : ` ${allWords.length}`}</button>`;
+      }).join('');
   }
 
   function renderRow(w) {
-    const wordCards = cardsByWord.get(w.id) || {};
+    const cards = cardsByWord.get(w.id) || {};
+    const expanded = expandedId === w.id;
     const row = `
-      <li>
-        <button type="button" class="word-row" data-action="toggle" data-id="${w.id}">
-          <div class="word-row-text">
-            <span class="word-tr">${escapeHtml(firstAlt(w.tr))}</span>
-            <span class="word-en">${escapeHtml(firstAlt(w.en))}</span>
-          </div>
-          <div class="word-row-levels">
-            ${miniLevelHtml(wordCards.tr_to_en)}
-            ${miniLevelHtml(wordCards.en_to_tr)}
-          </div>
-        </button>
-      </li>`;
-    if (expandedId !== w.id) return row;
+      <button type="button" class="word-row" data-action="toggle" data-id="${w.id}" aria-expanded="${expanded}">
+        <span class="word-row-text">
+          <span class="word-tr" lang="tr">${escapeHtml(firstAlt(w.tr))}</span>
+          <span class="word-en">${escapeHtml(firstAlt(w.en))}</span>
+        </span>
+        ${progressHtml(cards)}
+      </button>`;
+    if (!expanded) return `<li>${row}</li>`;
 
-    const correct = (wordCards.tr_to_en?.correct_count || 0) + (wordCards.en_to_tr?.correct_count || 0);
-    const wrong = (wordCards.tr_to_en?.wrong_count || 0) + (wordCards.en_to_tr?.wrong_count || 0);
+    const correct = (cards.tr_to_en?.correct_count || 0) + (cards.en_to_tr?.correct_count || 0);
+    const wrong = (cards.tr_to_en?.wrong_count || 0) + (cards.en_to_tr?.wrong_count || 0);
     const example = firstAlt(w.example);
-    return `${row}
-      <li class="word-detail" data-id="${w.id}">
+    return `<li>${row}
+      <div class="word-detail">
         ${example ? `<p class="word-detail-example">&ldquo;${escapeHtml(example)}&rdquo;</p>` : ''}
-        <div class="word-detail-row"><span>TR &rarr; EN</span><span>${directionLabel(wordCards.tr_to_en)}</span></div>
-        <div class="word-detail-row"><span>EN &rarr; TR</span><span>${directionLabel(wordCards.en_to_tr)}</span></div>
-        <div class="word-detail-row"><span>Answered</span><span>${correct} right &middot; ${wrong} wrong</span></div>
+        <p class="word-detail-row"><span>Turkish to English</span><span>${directionDetail(cards.tr_to_en)}</span></p>
+        <p class="word-detail-row"><span>English to Turkish</span><span>${directionDetail(cards.en_to_tr)}</span></p>
+        <p class="word-detail-row"><span>Answered</span><span>${correct} right · ${wrong} wrong</span></p>
         <div class="word-detail-actions">
-          <button type="button" class="link-btn" data-action="edit" data-id="${w.id}">Edit</button>
-          <button type="button" class="link-btn link-btn-danger" data-action="delete" data-id="${w.id}">Delete</button>
+          <button type="button" class="btn-outline" data-action="edit" data-id="${w.id}">Edit</button>
+          <button type="button" class="btn-outline btn-outline-danger" data-action="delete" data-id="${w.id}">Delete</button>
         </div>
-      </li>`;
+      </div></li>`;
+  }
+
+  function groupsFor(words) {
+    // A word may also belong to a newer class; inside a class filter it must
+    // not be filed under that one.
+    if (filter?.type === 'tag') return words.length ? [{ date: classDate(filter.tag), words }] : [];
+    return groupByClass(words);
   }
 
   function renderList() {
     const query = normalise(searchInput.value);
     const filtered = allWords.filter(w => matchesQuery(w, query) && matchesFilter(w));
-    const visible = showAll ? filtered : filtered.slice(0, PAGE_SIZE);
+    if (filtered.length === 0) {
+      list.innerHTML = `<p class="word-list-empty">${allWords.length ? 'No matches.' : 'No words yet.'}</p>`;
+      return;
+    }
 
-    const rowsHtml = visible.map(renderRow).join('');
-    const emptyHtml = `<li class="word-list-empty">${query || filter ? 'No matches.' : 'No words yet.'}</li>`;
-    const showAllHtml =
-      !showAll && filtered.length > PAGE_SIZE
-        ? `<li class="word-list-more"><button type="button" id="show-all-words" class="link-btn">Show all ${filtered.length}</button></li>`
-        : '';
-
-    list.innerHTML = (rowsHtml || emptyHtml) + showAllHtml;
-
-    const showAllBtn = root.querySelector('#show-all-words');
-    if (showAllBtn) showAllBtn.addEventListener('click', () => { showAll = true; renderList(); });
+    let room = showAll ? Infinity : PAGE_SIZE;
+    let html = '';
+    for (const group of groupsFor(filtered)) {
+      if (room <= 0) break;
+      const visible = group.words.slice(0, room);
+      room -= visible.length;
+      html += `
+        <section>
+          <h2 class="word-group">${group.date ? classLabel(group.date, today) : 'Other words'}</h2>
+          <ul class="word-list">${visible.map(renderRow).join('')}</ul>
+        </section>`;
+    }
+    if (!showAll && filtered.length > PAGE_SIZE) {
+      html += `<button type="button" class="btn-outline word-list-more" data-action="show-all">Show all ${filtered.length}</button>`;
+    }
+    list.innerHTML = html;
   }
 
   async function loadWords() {
     const [words, cards] = await Promise.all([listWords(), listCards()]);
-    allWords = words;
+    const collator = new Intl.Collator('tr');
+    allWords = words.sort((a, b) => collator.compare(a.tr, b.tr));
     cardsByWord = groupCardsByWord(cards);
     wordsCount.textContent = `${allWords.length} in your box`;
+    renderChips();
     renderList();
   }
 
@@ -270,37 +197,46 @@ export async function renderWords(root) {
     renderList();
   });
 
+  chipsEl.addEventListener('click', e => {
+    const chip = e.target.closest('[data-chip]');
+    if (!chip) return;
+    const index = Number(chip.dataset.chip);
+    filter = CHIPS[index].filter;
+    showAll = false;
+    renderChips();
+    renderList();
+  });
+
   list.addEventListener('click', async e => {
     const btn = e.target.closest('button[data-action]');
     if (!btn) return;
-    const id = btn.dataset.id;
+    const { action, id } = btn.dataset;
 
-    if (btn.dataset.action === 'toggle') {
+    if (action === 'show-all') {
+      showAll = true;
+      renderList();
+      return;
+    }
+
+    if (action === 'toggle') {
       expandedId = expandedId === id ? null : id;
       renderList();
+      list.querySelector(`.word-row[data-id="${id}"]`).focus({ preventScroll: true });
       return;
     }
 
-    if (btn.dataset.action === 'edit') {
-      const word = allWords.find(w => w.id === id);
-      if (!word) return;
-      expandedId = null;
-      renderList();
-      requestEditWord(word);
+    const word = allWords.find(w => w.id === id);
+    if (!word) return;
+    if (action === 'edit') {
+      openEditSheet(word, { onSaved: loadWords });
       return;
     }
-
-    if (btn.dataset.action === 'delete') {
-      const word = allWords.find(w => w.id === id);
-      if (!word) return;
-      if (!confirm(`Delete ${firstAlt(word.tr)}?`)) return;
-      await softDeleteWord(id);
-      if (expandedId === id) expandedId = null;
-      await loadWords();
-    }
+    if (!confirm(`Delete ${firstAlt(word.tr)}?`)) return;
+    await softDeleteWord(id);
+    expandedId = null;
+    await loadWords();
   });
 
-  renderActiveFilter();
   await loadWords();
 }
 
@@ -310,8 +246,8 @@ export async function renderWords(root) {
 // permanent everywhere it applies, i.e. here.
 export async function renderDataPanel(root, { onDataChanged } = {}) {
   root.innerHTML = `
-    <div class="screen data-screen">
-      <h2 class="screen-title-sm">Data</h2>
+    <section class="data-section">
+      <h2 class="section-title">Your data</h2>
 
       <button type="button" class="data-action" id="backup-export">Export CSV</button>
       <p id="backup-hint" class="field-hint"></p>
@@ -335,7 +271,7 @@ export async function renderDataPanel(root, { onDataChanged } = {}) {
       <button type="button" class="data-action data-danger" id="erase-toggle">Erase everything</button>
       <div id="erase-panel" class="danger-panel" hidden>
         <p>This deletes every word and all progress on this device. This cannot be undone.</p>
-        <button type="button" class="btn-quiet" id="erase-export">Export a backup first</button>
+        <button type="button" class="btn-outline" id="erase-export">Export a backup first</button>
         <label class="field">
           <span class="field-label">Type DELETE to confirm</span>
           <input id="erase-confirm-input" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
@@ -345,7 +281,7 @@ export async function renderDataPanel(root, { onDataChanged } = {}) {
           <button type="button" class="btn-quiet" id="erase-cancel">Cancel</button>
         </div>
       </div>
-    </div>
+    </section>
   `;
 
   const exportBtn = root.querySelector('#backup-export');

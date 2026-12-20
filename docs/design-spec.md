@@ -32,9 +32,8 @@ and is superseded.
 | `progress.png` | Mastered total, a bar per box, classes |
 | `add-sheet.png` | The Add sheet with a pasted list |
 
-Known differences: the bars for boxes 3–5 in `progress.png` are darker than
-`--cobalt-3` to `--cobalt-5`, so use the tokens; the mastered tile in
-`today.png` puts white text on `--turquoise`, so use `--turq-deep`.
+Known difference: the mastered tile in `today.png` puts white text on
+`--turquoise`, so use `--turq-deep`.
 
 ## 2. Tokens
 
@@ -57,6 +56,9 @@ Known differences: the bars for boxes 3–5 in `progress.png` are darker than
   --cobalt-3:       #A9C0E4;   /* box 3 */
   --cobalt-4:       #D3E0F2;   /* box 4 */
   --cobalt-5:       #E9EFF8;   /* box 5 */
+  --bar-3:          #6F93CC;   /* Progress bars for boxes 3-5: stronger than the */
+  --bar-4:          #97B2DC;   /* tiles, which would vanish on a grey track */
+  --bar-5:          #B9CCE8;
   --cobalt-dim:     #E8EEF7;   /* badges */
   --cobalt-line:    #3E73C2;   /* tile pattern lines on cobalt */
   --on-cobalt-soft: #CFDDF2;   /* secondary text on cobalt */
@@ -67,6 +69,9 @@ Known differences: the bars for boxes 3–5 in `progress.png` are darker than
 
   --bole:           #A93B2E;   /* wrong */
   --bole-dim:       #F7E9E7;   /* wrong-answer ground */
+
+  --dim:            #0E2D5C;   /* behind an open sheet, at this strength */
+  --dim-strength:   0.55;
 
   /* Shape */
   --r-slot:   7px;     /* Leitner slots */
@@ -91,13 +96,11 @@ Known differences: the bars for boxes 3–5 in `progress.png` are darker than
 }
 ```
 
-`css/tokens.css` also keeps a few old names (`--ink-faint`, `--r-sm`, `--r-md`,
-`--r-lg`) as aliases until every screen is restyled. Do not use them in new
-CSS.
-
 **Boxes.** Boxes 1–5 run from `--cobalt` to `--cobalt-5`, strongest first,
 because box 1 is where the work is. Text is white on boxes 1–2 and `--ink` on
-boxes 3–5. Mastered is `--turq-deep` with white text.
+boxes 3–5. Mastered is `--turq-deep` with white text. The bars on Progress use
+`--bar-3` to `--bar-5` instead of the palest three, which would be invisible
+on the grey track.
 
 **Contrast.** Text meets 4.5:1. `--turquoise` does not, either as text or
 under white text, so it is only for fills, borders and marks. Turquoise text
@@ -135,7 +138,8 @@ The app must work offline, so never load a font from the network.
 | Inputs | 16 or more | Inter |
 
 - Weights are 400, 500 and 600. Nothing heavier.
-- Inputs are never below 16px; smaller makes iOS zoom in on focus.
+- Inputs are never below 16px while focused; smaller makes iOS zoom in. The
+  paste box shows 13px at rest and 16px while in use.
 - Sentence case everywhere. No uppercase labels, no title case.
 - Arrows, ticks and other icons are inline SVG. The font files contain no → or
   ✓, so a typed one falls back to another font.
@@ -272,18 +276,54 @@ scored* beneath, not a second button. It is a release valve, not a feature.
 
 ## 7. Words screen
 
-A plain list on paper, separated by `--line-soft`. Turkish in `--ink` at 600,
-English beneath in `--ink-soft`. On the right, two rows of five small dots: a
-compact Leitner box for each direction, with the occupied dot in `--cobalt`.
+Title with *184 in your box*, search, filter chips, then a plain list on paper.
 
-Mastered words show a tick and *Mastered* in `--turq-deep` instead.
+Rows are 62px, separated by `--line-soft`: Turkish at 17/600, English beneath at
+14 in `--ink-soft`. On the right, two rows of five 10px squares, a compact
+Leitner box for each direction (Turkish → English on top), with the occupied
+square in `--cobalt`. Mastered words show a tick and *Mastered* in `--turq-deep`
+instead. Tapping a row opens its detail in place, so the position in the list is
+never lost.
 
-Above the list: search, then filter chips. The active chip is `--cobalt` with
-white text.
+Words are grouped by class, newest first, then *Other words*; alphabetical in
+Turkish order inside each group. Each word appears once, under its newest class.
+
+Chips: *All*, *Learning* (boxes 1–5), *Mastered*, *Slipping*. The active chip is
+`--cobalt` with white text. Arriving from a box or a class adds a chip for it in
+front, with a cross to clear it.
 
 Search filters as you type, matching both fields and ignoring diacritics,
 using the same `normalise()` as the matcher, so searching `gormek` finds
 `görmek`.
+
+## 7a. Add sheet
+
+Add is a bottom sheet over the current tab, not a page: `--paper`, `--r-sheet`
+on top, a grabber, the title and a close button. Background and status bar dim
+together. A segmented control switches *Paste a list* and *One word*. Editing a
+word uses the same sheet without the control.
+
+It closes with the button, a tap on the dimmed background, a swipe down or
+Escape. Because that is easy to do by accident, unsaved typing is kept for the
+next opening, and an edit with changes asks before discarding them.
+
+The paste box and the pairs read from it share one screen and update together.
+Every pair has a tick box and can be edited in place. Duplicates start unticked
+and say *already in*. The small swap icon turns one pair around; *Swap all*
+turns them all. Lines that could not be read are listed, never dropped quietly.
+
+After saving, the sheet closes and the tab underneath says what was added.
+
+## 7b. Progress
+
+- A `--turq-deep` card: the number mastered (Outfit 56) and *+9 in December*.
+  The month counts words, not cards, from the first direction mastered, and is
+  left out when it is zero.
+- *Box by box*: a bar per box, measured against the fullest one. Tapping a bar
+  opens Words filtered to that box.
+- *Your classes*: one row per class with a strip of marks, one per word,
+  `--turquoise` when mastered, at most 16 to a line.
+- *Your data*: export, import and erase, quietly at the bottom.
 
 ## 8. Copy
 

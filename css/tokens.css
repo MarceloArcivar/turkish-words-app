@@ -14,6 +14,9 @@
   --cobalt-3:       #A9C0E4;   /* box 3 */
   --cobalt-4:       #D3E0F2;   /* box 4 */
   --cobalt-5:       #E9EFF8;   /* box 5 */
+  --bar-3:          #6F93CC;   /* Progress bars for boxes 3-5: stronger than the */
+  --bar-4:          #97B2DC;   /* tiles, which would vanish on a grey track */
+  --bar-5:          #B9CCE8;
   --cobalt-dim:     #E8EEF7;   /* badges */
   --cobalt-line:    #3E73C2;   /* tile pattern lines on cobalt */
   --on-cobalt-soft: #CFDDF2;   /* secondary text on cobalt */
@@ -24,6 +27,9 @@
 
   --bole:           #A93B2E;   /* wrong */
   --bole-dim:       #F7E9E7;   /* wrong-answer ground */
+
+  --dim:            #0E2D5C;   /* behind an open sheet, at this strength */
+  --dim-strength:   0.55;
 
   /* Shape */
   --r-slot:   7px;     /* Leitner slots */
@@ -45,11 +51,4 @@
   --font-display: 'Outfit', -apple-system, system-ui, sans-serif;
   --font-body:    'Inter', -apple-system, system-ui, sans-serif;
   --font-mono:    ui-monospace, 'SF Mono', Menlo, monospace;
-
-  /* Old names, kept only until each screen is restyled. Do not use in new
-     CSS; delete once app.css no longer refers to them. */
-  --ink-faint: var(--ink-soft);
-  --r-sm:      var(--r-slot);
-  --r-md:      var(--r-input);
-  --r-lg:      var(--r-card);
 }
