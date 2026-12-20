@@ -1,4 +1,4 @@
-import { listCards, listWords, getMeta } from '../db.js';
+import { listCards, listWords, getMeta, setMetaValue } from '../db.js';
 import { dueCounts, todayString } from '../scheduler.js';
 import { BOXES, countBoxes, estimateMinutes, isSlipping, latestClass, nextDue } from '../wordstats.js';
 import { classLabel, escapeHtml, firstAlt, formatTurkishDate, groupCardsByWord, plural } from './format.js';
@@ -66,15 +66,15 @@ function boxHtml({ boxes, learning, done }) {
         <p class="section-meta">${learning} learning · ${done} mastered</p>
       </div>
       <ul class="box-tiles">
-        ${BOXES.map(b => `<li class="box-tile box-tile-${b}"><b>${boxes[b]}</b><span>box ${b}</span></li>`).join('')}
-        <li class="box-tile box-tile-done" aria-label="${done} mastered">${ICONS.tick}<b>${done}</b></li>
+        ${BOXES.map((b, i) => `<li class="box-tile box-tile-${b}" style="--tile: ${i}"><b>${boxes[b]}</b><span>box ${b}</span></li>`).join('')}
+        <li class="box-tile box-tile-done" style="--tile: ${BOXES.length}" aria-label="${done} mastered">${ICONS.tick}<b>${done}</b></li>
       </ul>
     </section>`;
 }
 
-function rowHtml({ id, tone, icon, title, meta, href }) {
+function rowHtml({ id, tone, icon, title, meta, href }, i) {
   return `
-    <li>
+    <li style="--row: ${i}">
       <a class="home-row" id="${id}" href="${href}">
         <span class="home-row-icon home-row-icon-${tone}">${icon}</span>
         <span class="home-row-text">
@@ -146,8 +146,11 @@ export async function renderToday(root) {
     today
   });
 
+  // Once a day, and not spent on an empty app, where the Add sheet covers it.
+  const intro = words.length > 0 && meta.last_intro_day !== today;
+
   root.innerHTML = `
-    <div class="home">
+    <div class="home ${intro ? 'home-intro' : ''}">
       ${heroHtml(hero, today)}
       <div class="home-body">
         ${takeMessageHtml()}
@@ -164,4 +167,5 @@ export async function renderToday(root) {
     offeredAdd = true;
     location.hash = '#/add';
   }
+  if (intro) await setMetaValue('last_intro_day', today);
 }

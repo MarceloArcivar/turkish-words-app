@@ -1,3 +1,4 @@
+import { changeScreen, kindOfChange } from './motion.js';
 import { todayString } from './scheduler.js';
 import { openAddSheet } from './ui/addsheet.js';
 import { leaveMessage, setStatusBarColor } from './ui/nav.js';
@@ -77,10 +78,20 @@ async function openAdd(mode) {
   });
 }
 
+// How a link or the browser's Back moves between two screens.
+function usualKind(from, to) {
+  if (!from || from === to) return null;
+  if (pages[to]) return to === '/session' && from === '/today' ? 'grow' : 'forward';
+  return pages[from] ? 'back' : 'tab';
+}
+
 async function route() {
   const path = pathFromHash();
+  const kind = kindOfChange(path, usualKind(renderedPath, path));
   if (!sheetModes[path]) {
-    await render(path);
+    // A sheet still on its way down would be frozen into the old screen.
+    const sheetClosing = document.querySelector('.sheet');
+    await changeScreen(sheetClosing ? null : kind, () => render(path));
     return;
   }
   // Put the tab's own address back, so closing the sheet leaves nothing to

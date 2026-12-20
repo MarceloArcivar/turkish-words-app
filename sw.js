@@ -1,6 +1,6 @@
 // Bump CACHE_VERSION on every deploy that changes a cached file. That is
 // what forces stale caches out — see CLAUDE.md non-negotiable 3.
-const CACHE_VERSION = 'v16';
+const CACHE_VERSION = 'v17';
 const CACHE_NAME = `vocab-${CACHE_VERSION}`;
 
 const APP_SHELL = [
@@ -13,6 +13,7 @@ const APP_SHELL = [
   './fonts/inter-latin.woff2',
   './fonts/inter-latin-ext.woff2',
   './js/app.js',
+  './js/motion.js',
   './js/db.js',
   './js/scheduler.js',
   './js/matcher.js',

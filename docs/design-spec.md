@@ -362,19 +362,26 @@ decorates.
 | Moment | Motion |
 |---|---|
 | Tab switch | Cross-fade, 180ms |
-| Going deeper (Today → review, a list → a detail) | New screen slides in from the right, 280ms; going back reverses it |
-| Start review | The cobalt Today header grows into the review screen: `clip-path` from the header's shape to full screen, 320ms, `cubic-bezier(0.2, 0.8, 0.2, 1)` |
+| Going deeper (Today → Practice) | New screen slides in from the right, 280ms. Closing, finishing or going back reverses it, for every review |
+| Start review | The cobalt Today header grows into the review screen, 320ms: both share one `view-transition-name`, and the area between them is cobalt, so no text stretches; `cubic-bezier(0.2, 0.8, 0.2, 1)` |
 | Sheet opens (Add) | Slides up, 360ms, `cubic-bezier(0.3, 1.25, 0.4, 1)`; background dims to `rgba(14,45,92,0.55)` |
 | Sheet closes | Slides down, 220ms, ease-in |
-| Answer | The chosen option's border and the answer ground change colour in 150–200ms; the tick draws itself in 220ms |
+| Answer | The chosen option's border and the answer ground change colour in 150–200ms; the tick draws itself from left to right in 220ms |
 | Leitner fill, right | Slides to the next slot, 220ms |
 | Leitner fill, wrong | Falls to slot 1, 320ms, slower on purpose |
-| Next card | Slides in from the right, 280ms |
+| Next card | The card and its options slide in from the right, 280ms. The top row, the main button and the typing input stay still |
 | Today, first open of the day | Sections fade up 14px, about 60ms apart; box tiles pop in, 30ms apart. Once per day only |
 | Mastered | Tiles fill the screen in a wave from the centre, about 45ms per tile of distance, 420ms each; the word card pops in at 700ms |
 
 Start review from the Today header uses the growing header in place of the
 slide. The slide is for other ways into a review, such as Practice.
+
+- Animate only `transform`, `opacity` and `clip-path`. The colour changes of an
+  answer are the one exception.
+- Motion never blocks a tap. Touching the screen during a screen change shows
+  the new screen at once. The 0.4s guard against double taps after an answer
+  is separate, and stays.
+- Word details open in place in Words, so nothing slides there.
 
 Under `prefers-reduced-motion`, every animation and transition becomes
 instant. Nothing else changes.

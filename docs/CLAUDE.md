@@ -74,6 +74,7 @@ This means:
       backup.js          CSV encode/decode for export & bulk import — pure functions
       scheduler.js      Leitner engine — pure functions, no DOM, no db
       matcher.js        answer normalisation + comparison — pure functions
+      motion.js         movement between screens, reduced-motion check
       wordstats.js      word-level counts for the tabs — pure functions
       ui/
         today.js         Today tab

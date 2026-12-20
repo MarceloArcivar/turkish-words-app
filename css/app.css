@@ -886,12 +886,21 @@ body[data-route='words'] .page-title {
   transition: none;
 }
 
+/* Closing mid-opening has to start from wherever the panel is, and a running
+   animation would win over the transition. */
+.sheet-closing {
+  z-index: 20;
+  pointer-events: none;
+}
+
 .sheet-closing .sheet-dim {
   opacity: 0;
+  animation: none;
 }
 
 .sheet-closing .sheet-panel {
   transform: translateY(calc(100% + 64px));
+  animation: none;
   transition: transform 220ms ease-in;
 }
 
@@ -1927,9 +1936,174 @@ body:has(.result-wrong) {
   color: var(--turq-deep);
 }
 
+/* Motion (design-spec.md §10). Only transform, opacity and clip-path, which
+   stay smooth on a phone. The sheet's motion and the colour changes of an
+   answer sit with their components above. */
+
+/* Between screens. js/motion.js sets data-nav while a change is running.
+   Taps go straight through the pictures to the new screen. */
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-group(root) {
+  animation-duration: 180ms;
+  animation-timing-function: ease-out;
+}
+
+html:is([data-nav="forward"], [data-nav="back"])::view-transition-old(root),
+html:is([data-nav="forward"], [data-nav="back"])::view-transition-new(root) {
+  mix-blend-mode: normal;
+}
+
+html[data-nav="forward"]::view-transition-old(root) {
+  animation: screen-aside 280ms ease-out both;
+}
+
+html[data-nav="forward"]::view-transition-new(root) {
+  animation: screen-in 280ms ease-out both;
+}
+
+html[data-nav="back"]::view-transition-old(root) {
+  z-index: 1;
+  animation: screen-in 280ms ease-out reverse both;
+  animation-timing-function: ease-in;
+}
+
+html[data-nav="back"]::view-transition-new(root) {
+  animation: screen-aside 280ms ease-out reverse both;
+  animation-timing-function: ease-in;
+}
+
+@keyframes screen-in {
+  from { transform: translateX(100%); }
+}
+
+@keyframes screen-aside {
+  to { transform: translateX(-25%); }
+}
+
+/* The name is only shared while growing, so closing a review slides instead
+   of shrinking back into the header. */
+html[data-nav="grow"] .home-header,
+html[data-nav="grow"] .review {
+  view-transition-name: review;
+}
+
+html[data-nav="grow"] .review {
+  background: var(--paper);
+}
+
+html[data-nav="grow"]::view-transition-group(root),
+html[data-nav="grow"]::view-transition-group(review) {
+  animation-duration: 320ms;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* The growing area itself is cobalt; the two pictures keep their natural
+   height inside it, so no text is stretched. */
+html[data-nav="grow"]::view-transition-image-pair(review) {
+  background: var(--cobalt);
+  animation: header-opens 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+html[data-nav="grow"]::view-transition-old(review) {
+  mix-blend-mode: normal;
+  animation: fade-out 120ms ease-out both;
+}
+
+html[data-nav="grow"]::view-transition-new(review) {
+  mix-blend-mode: normal;
+  animation: fade-in 200ms ease-out 120ms both;
+}
+
+@keyframes header-opens {
+  from { clip-path: inset(0 round 0 0 var(--r-header) var(--r-header)); }
+  to { clip-path: inset(0 round 0); }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+
+@keyframes fade-out {
+  to { opacity: 0; }
+}
+
+/* Today, first open of the day. The cobalt ground itself stays put. */
+.home-intro .home-header-inner,
+.home-intro .home-box,
+.home-intro .home-rows > li {
+  animation: rise 280ms ease-out backwards;
+}
+
+.home-intro .home-box {
+  animation-delay: 60ms;
+}
+
+.home-intro .home-rows > li {
+  animation-delay: calc(120ms + var(--row) * 60ms);
+}
+
+.home-intro .box-tile {
+  animation: pop 220ms ease-out calc(120ms + var(--tile) * 30ms) backwards;
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(14px); }
+}
+
+@keyframes pop {
+  from { opacity: 0; transform: scale(0.8); }
+}
+
+/* The next card. The typing input stays still, or iOS would leave its cursor
+   behind; clipping keeps the arriving card from widening the page. */
+.review {
+  overflow-x: clip;
+}
+
+.review-next .review-card,
+.review-next .choice-options {
+  animation: card-in 280ms ease-out backwards;
+}
+
+@keyframes card-in {
+  from { opacity: 0; transform: translateX(calc(100% + var(--screen-pad))); }
+}
+
+/* Uncovering the tick from left to right follows the pen stroke. */
+.choice-correct .choice-mark {
+  animation: draw 220ms ease-out backwards;
+}
+
+@keyframes draw {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0); }
+}
+
+.mastered-tile {
+  animation: tile-in 420ms ease-out calc(var(--distance) * 45ms) backwards;
+}
+
+.mastered-card {
+  animation: pop 320ms ease-out 700ms backwards;
+}
+
+@keyframes tile-in {
+  from { opacity: 0; transform: scale(0.3); }
+}
+
+/* Switched off rather than shortened: delays would otherwise still stagger. */
 @media (prefers-reduced-motion: reduce) {
-  * {
-    animation-duration: 0.001ms !important;
-    transition-duration: 0.001ms !important;
+  *,
+  *::before,
+  *::after,
+  ::view-transition-group(*),
+  ::view-transition-image-pair(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+    transition: none !important;
   }
 }

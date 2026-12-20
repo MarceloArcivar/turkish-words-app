@@ -1,3 +1,4 @@
+import { reducedMotion } from '../motion.js';
 import { ICONS } from './icons.js';
 import { dimStatusBar } from './nav.js';
 
@@ -13,10 +14,6 @@ let closeCurrent = null;
 
 // A route change means the screen underneath is gone.
 window.addEventListener('hashchange', () => closeCurrent?.());
-
-function prefersReducedMotion() {
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
 
 // iOS lays fixed elements out behind the keyboard. Following the visual
 // viewport keeps the main button above it.
@@ -149,11 +146,13 @@ export function openSheet({ title, canClose = () => true }) {
     document.documentElement.classList.remove('sheet-open');
     document.activeElement?.blur();
     panel.style.transform = '';
+    // A modal dialog blocks the page behind it. Reopening it as a plain one
+    // keeps it visible on its way down while taps already reach that page.
+    dialog.close();
+    dialog.setAttribute('open', '');
+    dialog.inert = true;
     dialog.classList.add('sheet-closing');
-    setTimeout(() => {
-      dialog.close();
-      dialog.remove();
-    }, prefersReducedMotion() ? 0 : CLOSE_MS);
+    setTimeout(() => dialog.remove(), reducedMotion() ? 0 : CLOSE_MS);
   }
 
   function requestClose() {

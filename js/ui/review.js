@@ -10,6 +10,7 @@ import {
   LEVEL_MASTERED
 } from '../scheduler.js';
 import { checkAnswer } from '../matcher.js';
+import { go } from '../motion.js';
 import { firstAlt, escapeHtml } from './format.js';
 import { ICONS } from './icons.js';
 import { setStatusBarColor } from './nav.js';
@@ -141,7 +142,7 @@ export async function renderSession(root) {
   const queue = buildSession(cards, words, today, meta);
 
   if (queue.length === 0) {
-    location.hash = '#/today';
+    go('/today', null);
     return;
   }
 
@@ -188,7 +189,7 @@ async function runQueue(root, queue, words, today, opts) {
     if (!root.isConnected) return;
     index++;
     if (index >= queue.length) {
-      location.hash = '#/today';
+      go('/today', 'back');
       return;
     }
     showEntry();
@@ -222,7 +223,7 @@ async function runQueue(root, queue, words, today, opts) {
   // the same place throughout. `card` is the card's content.
   function screenShell({ card, answers = '', button }) {
     root.innerHTML = `
-      <div class="review">
+      <div class="review ${index > 0 ? 'review-next' : ''}">
         <div class="review-top">
           <button type="button" class="review-close" aria-label="Close">${ICONS.cross}</button>
           <p class="review-count">${index + 1} of ${queue.length}</p>
@@ -239,7 +240,7 @@ async function runQueue(root, queue, words, today, opts) {
     shell.querySelector('.review-close').addEventListener('click', () => {
       clearTimeout(advanceTimer);
       clearKeyHandler();
-      location.hash = '#/today';
+      go('/today', 'back');
     });
     fitPrompt(shell.querySelector('.prompt-word'));
     return shell;
@@ -288,8 +289,11 @@ async function runQueue(root, queue, words, today, opts) {
     const columnWidth = window.innerWidth / MASTERED_COLUMNS;
     const rows = Math.ceil(window.innerHeight / columnWidth) + 1;
     const tiles = Array.from({ length: rows * MASTERED_COLUMNS }, (_, i) => {
-      const diagonal = Math.floor(i / MASTERED_COLUMNS) + (i % MASTERED_COLUMNS);
-      return `<span class="mastered-tile mastered-tile-${MASTERED_COLORS[diagonal % MASTERED_COLORS.length]}"></span>`;
+      const row = Math.floor(i / MASTERED_COLUMNS);
+      const column = i % MASTERED_COLUMNS;
+      const color = MASTERED_COLORS[(row + column) % MASTERED_COLORS.length];
+      const distance = Math.hypot(row - (rows - 1) / 2, column - (MASTERED_COLUMNS - 1) / 2);
+      return `<span class="mastered-tile mastered-tile-${color}" style="--distance: ${distance.toFixed(2)}"></span>`;
     }).join('');
 
     root.innerHTML = `
