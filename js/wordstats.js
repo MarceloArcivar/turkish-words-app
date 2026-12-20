@@ -1,0 +1,93 @@
+// wordstats.js — word-level counts for Today, Words and Progress. Pure
+// functions only: no DOM, no db, no Date.now().
+//
+// A word has two cards, but people count words. Everything here reduces the
+// pair to one answer per word, so the screens add up and agree.
+
+import { LEVEL_NEW, LEVEL_MASTERED } from './scheduler.js';
+
+export const BOXES = [1, 2, 3, 4, 5];
+export const BOX_NEW = 0;
+export const BOX_DONE = 6;
+
+const SLIPPING_WRONG_COUNT = 3;
+const SLIPPING_MAX_LEVEL = 2;
+
+// No answer times are stored, so this is a fixed guess per card.
+const SECONDS_PER_CARD = 20;
+
+const CLASS_TAG = /^class-(\d{4}-\d{2}-\d{2})$/;
+
+function bothCards(cards) {
+  return [cards?.tr_to_en, cards?.en_to_tr].filter(Boolean);
+}
+
+// Recognition decides the box: it is the direction every word starts with,
+// and production is locked behind it (scheduling-engine.md §7).
+export function boxOf(cards) {
+  if (bothCards(cards).some(c => c.level >= LEVEL_MASTERED)) return BOX_DONE;
+  return cards?.tr_to_en?.level ?? LEVEL_NEW;
+}
+
+export function isSlipping(cards) {
+  return bothCards(cards).some(
+    c => (c.wrong_count || 0) >= SLIPPING_WRONG_COUNT && c.level <= SLIPPING_MAX_LEVEL
+  );
+}
+
+export function countBoxes(words, cardsByWord) {
+  const boxes = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+  let notMet = 0;
+  let done = 0;
+  words.forEach(w => {
+    const box = boxOf(cardsByWord.get(w.id));
+    if (box === BOX_NEW) notMet++;
+    else if (box === BOX_DONE) done++;
+    else boxes[box]++;
+  });
+  const learning = BOXES.reduce((sum, b) => sum + boxes[b], 0);
+  return { boxes, learning, done, notMet };
+}
+
+export function hasTag(word, tag) {
+  return String(word.tags || '')
+    .split(',')
+    .some(t => t.trim() === tag);
+}
+
+// The paste screen tags each import class-YYYY-MM-DD. The tag is editable,
+// so anything that doesn't fit the pattern is simply not a class.
+export function classDate(tag) {
+  return tag.match(CLASS_TAG)?.[1] ?? null;
+}
+
+export function latestClass(words, cardsByWord) {
+  const tags = words.flatMap(w => String(w.tags || '').split(',').map(t => t.trim())).filter(classDate);
+  if (tags.length === 0) return null;
+  const tag = tags.reduce((latest, t) => (t > latest ? t : latest));
+  const members = words.filter(w => hasTag(w, tag));
+  return {
+    tag,
+    date: classDate(tag),
+    added: members.length,
+    notMet: members.filter(w => boxOf(cardsByWord.get(w.id)) === BOX_NEW).length
+  };
+}
+
+// The next day anything falls due, in words rather than cards.
+export function nextDue(cards, today) {
+  const future = cards.filter(c => c.level >= 1 && c.level <= 6 && c.due_at && c.due_at > today);
+  if (future.length === 0) return null;
+  const date = future.reduce((min, c) => (c.due_at < min ? c.due_at : min), future[0].due_at);
+  const count = new Set(future.filter(c => c.due_at === date).map(c => c.word_id)).size;
+  return { count, inDays: daysBetween(today, date) };
+}
+
+export function estimateMinutes(cardCount) {
+  return Math.max(1, Math.round((cardCount * SECONDS_PER_CARD) / 60));
+}
+
+// UTC on both sides, so a clock change can't add or lose a day.
+function daysBetween(from, to) {
+  return Math.round((Date.parse(to) - Date.parse(from)) / 86400000);
+}

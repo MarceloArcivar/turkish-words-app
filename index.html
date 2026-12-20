@@ -18,13 +18,27 @@
   <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
-  <header id="app-header" class="app-header">
-    <div class="app-header-inner">
-      <span class="app-header-name">Turkish</span>
-      <button type="button" id="quick-add" class="quick-add-btn" aria-label="Add a new word">+</button>
-    </div>
-  </header>
   <div id="app"></div>
+  <nav id="tab-bar" class="tab-bar" aria-label="Main" hidden>
+    <div class="tab-bar-inner">
+      <a class="tab" href="#/today" data-tab="/today">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 11l8-7 8 7v7.5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM9.5 20v-6h5v6"/></svg>
+        Today
+      </a>
+      <a class="tab" href="#/words" data-tab="/words">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+        Words
+      </a>
+      <button type="button" class="tab" id="tab-add">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4v16M4 12h16"/></svg>
+        Add
+      </button>
+      <a class="tab" href="#/progress" data-tab="/progress">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 20.5h18M7 20V11M12 20V4M17 20v-6"/></svg>
+        Progress
+      </a>
+    </div>
+  </nav>
   <script type="module" src="js/app.js"></script>
 </body>
 </html>

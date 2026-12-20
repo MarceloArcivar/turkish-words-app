@@ -2,9 +2,10 @@ import { addWords, listWords } from '../db.js';
 import { parseList } from '../listparser.js';
 import { normalise } from '../matcher.js';
 import { todayString } from '../scheduler.js';
-import { firstAlt, escapeHtml } from './format.js';
+import { firstAlt, escapeHtml, plural } from './format.js';
+import { returnToTab } from './nav.js';
 
-// Set on save, read once by renderHome — the router passes no params, so
+// Set on save, read once by renderToday — the router passes no params, so
 // this is the hand-off between the two pages (as requestEditWord does).
 let pendingMessage = '';
 
@@ -12,10 +13,6 @@ export function takePasteMessage() {
   const message = pendingMessage;
   pendingMessage = '';
   return message;
-}
-
-function plural(n, noun) {
-  return `${n} ${noun}${n === 1 ? '' : 's'}`;
 }
 
 function trKey(tr) {
@@ -168,12 +165,8 @@ export async function renderPastePage(root) {
     window.scrollTo(0, 0);
   }
 
-  function goBack() {
-    location.hash = '#/today';
-  }
-
-  root.querySelector('#paste-close').addEventListener('click', goBack);
-  root.querySelector('#paste-cancel').addEventListener('click', goBack);
+  root.querySelector('#paste-close').addEventListener('click', returnToTab);
+  root.querySelector('#paste-cancel').addEventListener('click', returnToTab);
   root.querySelector('#paste-preview').addEventListener('click', showPreview);
 
   root.querySelector('#paste-back').addEventListener('click', () => {
@@ -233,7 +226,7 @@ export async function renderPastePage(root) {
       return;
     }
     pendingMessage = `Added ${plural(ticked.length, 'word')}${skipped ? ` · ${skipped} skipped` : ''}`;
-    goBack();
+    location.hash = '#/today';
   });
 
   textInput.focus();

@@ -13,8 +13,10 @@ import {
   deleteAllData
 } from '../db.js';
 import { normalise } from '../matcher.js';
-import { LEVEL_NEW, LEVEL_MASTERED } from '../scheduler.js';
-import { firstAlt, escapeHtml, groupCardsByWord } from './format.js';
+import { LEVEL_MASTERED } from '../scheduler.js';
+import { BOX_DONE, boxOf, classDate, hasTag, isSlipping } from '../wordstats.js';
+import { firstAlt, escapeHtml, formatShortDate, groupCardsByWord } from './format.js';
+import { returnToTab } from './nav.js';
 import { wordsToCsv, csvToRows, parseImportRow } from '../backup.js';
 
 const STALE_BACKUP_DAYS = 14;
@@ -32,15 +34,11 @@ function miniLevelHtml(card) {
   `;
 }
 
-function formatDueDate(dateStr) {
-  return new Date(`${dateStr}T00:00:00`).toLocaleDateString('en', { day: 'numeric', month: 'short' });
-}
-
 function directionLabel(card) {
   if (!card) return 'Not started';
   if (card.level >= LEVEL_MASTERED) return 'Mastered';
   if (!card.due_at) return `Level ${card.level}`;
-  return `Level ${card.level} &middot; due ${formatDueDate(card.due_at)}`;
+  return `Level ${card.level} &middot; due ${formatShortDate(card.due_at)}`;
 }
 
 // Set by requestEditWord() just before navigating to #/add, read once by
@@ -48,14 +46,22 @@ function directionLabel(card) {
 // not params, so this is the hand-off between the word list and the page.
 let pendingEditWord = null;
 
-export function requestEditWord(word) {
+function requestEditWord(word) {
   pendingEditWord = word;
   location.hash = '#/add';
 }
 
-// A full-page route (like Session/Practice), not an inline panel — the
-// header's + button navigates here, and Save/Cancel are the only way back
-// to #/today. One word (or edit) per visit, not a bulk-entry queue.
+// The same hand-off for Today and Progress, which open Words already
+// filtered. { type: 'level', level } | { type: 'tag', tag } |
+// { type: 'mastered' } | { type: 'struggling' }
+let pendingFilter = null;
+
+export function requestWordFilter(filter) {
+  pendingFilter = filter;
+}
+
+// A full-page route (like Session/Practice), not an inline panel — the tab
+// bar's Add opens it, and Save/Cancel return to the tab it came from. One word (or edit) per visit, not a bulk-entry queue.
 export async function renderAddWordPage(root) {
   const editingWord = pendingEditWord;
   pendingEditWord = null;
@@ -108,12 +114,8 @@ export async function renderAddWordPage(root) {
     tagsInput.value = editingWord.tags || '';
   }
 
-  function goBack() {
-    location.hash = '#/today';
-  }
-
-  root.querySelector('#add-word-close').addEventListener('click', goBack);
-  root.querySelector('#f-cancel').addEventListener('click', goBack);
+  root.querySelector('#add-word-close').addEventListener('click', returnToTab);
+  root.querySelector('#f-cancel').addEventListener('click', returnToTab);
   root.querySelector('#add-word-paste')?.addEventListener('click', () => {
     location.hash = '#/paste';
   });
@@ -136,7 +138,7 @@ export async function renderAddWordPage(root) {
     } else {
       await addWord({ tr, en, example, tags });
     }
-    goBack();
+    returnToTab();
   });
 
   trInput.focus();
@@ -144,43 +146,28 @@ export async function renderAddWordPage(root) {
 
 // Search, then the list. Rows expand in place — the page position is the
 // user's context, and navigating to a detail route would lose it.
-export async function renderWordList(root, { onEditRequest } = {}) {
+export async function renderWords(root) {
   root.innerHTML = `
-    <div class="screen">
-      <details id="words-details" class="disclosure">
-        <summary id="words-summary" class="action-row action-row-arrow">Words</summary>
-        <div class="disclosure-body">
-          <input id="word-search" class="search-input" type="search" placeholder="Search words" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
-          <div id="active-filter"></div>
-          <ul id="word-list" class="word-list"></ul>
-        </div>
-      </details>
+    <div class="section-head">
+      <h1 class="page-title">Words</h1>
+      <p class="section-meta" id="words-count"></p>
     </div>
+    <input id="word-search" class="search-input" type="search" placeholder="Search Turkish or English" aria-label="Search words" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <div id="active-filter"></div>
+    <ul id="word-list" class="word-list"></ul>
   `;
 
-  const details = root.querySelector('#words-details');
-  const summary = root.querySelector('#words-summary');
+  const wordsCount = root.querySelector('#words-count');
   const list = root.querySelector('#word-list');
   const searchInput = root.querySelector('#word-search');
   const activeFilterEl = root.querySelector('#active-filter');
 
-  // Matches the @media (min-width: 860px) breakpoint in css/app.css, where
-  // Words becomes a tall right-hand column next to Progress+Data — leaving
-  // it collapsed there would just be an empty column under one button.
-  if (window.matchMedia('(min-width: 860px)').matches) {
-    details.open = true;
-  }
-
   let allWords = [];
   let cardsByWord = new Map();
-  let filter = null; // { type: 'level', level } | { type: 'mastered' } | { type: 'struggling' } | null
+  let filter = pendingFilter;
+  pendingFilter = null;
   let expandedId = null;
   let showAll = false;
-
-  function wordLevel(word) {
-    const card = (cardsByWord.get(word.id) || {}).tr_to_en;
-    return card ? card.level : LEVEL_NEW;
-  }
 
   // Diacritic-insensitive on either field, via the matcher's own normalise()
   // — so searching "gormek" finds "görmek" (design-spec.md §7).
@@ -191,18 +178,16 @@ export async function renderWordList(root, { onEditRequest } = {}) {
 
   function matchesFilter(word) {
     if (!filter) return true;
-    const cards = cardsByWord.get(word.id) || {};
-    if (filter.type === 'level') return wordLevel(word) === filter.level;
-    if (filter.type === 'mastered') return [cards.tr_to_en, cards.en_to_tr].some(c => c && c.level >= LEVEL_MASTERED);
-    if (filter.type === 'struggling') {
-      return [cards.tr_to_en, cards.en_to_tr].some(c => c && (c.wrong_count || 0) >= 3 && c.level <= 2);
-    }
-    return true;
+    const cards = cardsByWord.get(word.id);
+    if (filter.type === 'level') return boxOf(cards) === filter.level;
+    if (filter.type === 'tag') return hasTag(word, filter.tag);
+    if (filter.type === 'mastered') return boxOf(cards) === BOX_DONE;
+    return isSlipping(cards);
   }
 
   function filterLabel() {
-    if (!filter) return '';
-    if (filter.type === 'level') return `Level ${filter.level}`;
+    if (filter.type === 'level') return `Box ${filter.level}`;
+    if (filter.type === 'tag') return `Class &middot; ${formatShortDate(classDate(filter.tag))}`;
     if (filter.type === 'mastered') return 'Mastered';
     return 'Struggling';
   }
@@ -276,7 +261,7 @@ export async function renderWordList(root, { onEditRequest } = {}) {
     const [words, cards] = await Promise.all([listWords(), listCards()]);
     allWords = words;
     cardsByWord = groupCardsByWord(cards);
-    summary.textContent = `Words (${allWords.length})`;
+    wordsCount.textContent = `${allWords.length} in your box`;
     renderList();
   }
 
@@ -298,10 +283,10 @@ export async function renderWordList(root, { onEditRequest } = {}) {
 
     if (btn.dataset.action === 'edit') {
       const word = allWords.find(w => w.id === id);
-      if (!word || !onEditRequest) return;
+      if (!word) return;
       expandedId = null;
       renderList();
-      onEditRequest(word);
+      requestEditWord(word);
       return;
     }
 
@@ -315,21 +300,8 @@ export async function renderWordList(root, { onEditRequest } = {}) {
     }
   });
 
+  renderActiveFilter();
   await loadWords();
-
-  return {
-    async reload() {
-      await loadWords();
-    },
-    setFilter(f) {
-      filter = f;
-      showAll = false;
-      details.open = true;
-      renderActiveFilter();
-      renderList();
-      root.scrollIntoView({ block: 'start', behavior: 'smooth' });
-    }
-  };
 }
 
 // A quiet section at the bottom: export, import, erase — in increasing

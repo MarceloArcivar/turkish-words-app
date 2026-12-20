@@ -74,10 +74,14 @@ This means:
       backup.js          CSV encode/decode for export & bulk import — pure functions
       scheduler.js      Leitner engine — pure functions, no DOM, no db
       matcher.js        answer normalisation + comparison — pure functions
+      wordstats.js      word-level counts for the tabs — pure functions
       ui/
-        review.js
-        words.js         also hosts the backup/import panel
-        stats.js
+        today.js         Today tab
+        words.js         Words tab, add/edit page, backup/import panel
+        stats.js         Progress tab
+        paste.js         paste-a-list page
+        review.js        review and practice
+        nav.js, icons.js, format.js   shared helpers
       app.js            router + bootstrap
     /fonts              Outfit and Inter, self-hosted woff2 + licences
     /icons
@@ -105,8 +109,8 @@ Read the spec before changing any screen.
 - ES modules, named exports.
 - `async/await`, never raw `.then()` chains.
 - Plain functions over classes. No inheritance.
-- `scheduler.js`, `matcher.js` and `backup.js` are **pure**: same input, same
-  output, no I/O, no `Date.now()` inside them — pass the current time in as an
+- `scheduler.js`, `matcher.js`, `wordstats.js` and `backup.js` are **pure**:
+  same input, same output, no I/O, no `Date.now()` inside them — pass the current time in as an
   argument. This is what makes them testable and what makes the logic
   reviewable.
 - Comments explain *why*, not *what*. No commented-out code.

@@ -74,104 +74,10 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-.app-header {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  background: var(--surface);
-  border-bottom: 1px solid var(--line);
-}
-
-.app-header-inner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  max-width: 480px;
-  margin: 0 auto;
-  padding: var(--s-3) var(--s-4);
-}
-
-.app-header-name {
-  font-size: 17px;
-  font-weight: 500;
-  color: var(--ink);
-}
-
-.quick-add-btn {
-  width: 34px;
-  height: 34px;
-  border: none;
-  border-radius: 50%;
-  background: var(--cobalt);
-  color: var(--surface);
-  font-family: inherit;
-  font-size: 21px;
-  line-height: 1;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.quick-add-btn:focus-visible {
-  outline: 2px solid var(--cobalt);
-  outline-offset: 2px;
-}
-
 #app {
   max-width: 480px;
   margin: 0 auto;
   padding: var(--s-5) var(--s-4) var(--s-8);
-}
-
-/* Wide screens (Mac browser window, not the phone this app is built for):
-   Today stays a full-width row, then Progress+Data form a left rail next
-   to Words instead of everything stacking. Scoped to :has(.home-section)
-   so it never touches the Session/Practice/Add-word full-page routes,
-   which stay a centered ~480px card at any width — see js/ui/words.js for
-   the matching JS breakpoint that auto-opens the Words list here. */
-@media (min-width: 860px) {
-  .app-header-inner {
-    max-width: 960px;
-  }
-
-  #app:has(.home-section) {
-    max-width: 960px;
-    display: grid;
-    grid-template-columns: 300px 1fr;
-    column-gap: var(--s-6);
-  }
-
-  #app:has(.home-section) > .home-section:first-child {
-    grid-column: 1 / -1;
-    margin-bottom: var(--s-6);
-    padding-bottom: var(--s-5);
-    border-bottom: 1px solid var(--line);
-  }
-
-  #home-stats {
-    grid-column: 1;
-    grid-row: 2;
-    margin-top: 0;
-    padding-top: 0;
-    border-top: none;
-  }
-
-  #home-data {
-    grid-column: 1;
-    grid-row: 3;
-    margin-top: var(--s-6);
-    padding-top: 0;
-    border-top: none;
-  }
-
-  #home-words {
-    grid-column: 2;
-    grid-row: 2 / 4;
-    margin-top: 0;
-    padding-top: 0;
-    border-top: none;
-  }
 }
 
 /* The paste preview needs two editable columns side by side, so on an iPad
@@ -180,10 +86,320 @@ body {
   max-width: 720px;
 }
 
-.home-section + .home-section {
-  margin-top: var(--s-7);
-  padding-top: var(--s-6);
+.icon {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Tab bar. --tab-bar-height leaves out the home indicator, which is added
+   separately wherever it applies. */
+body {
+  --tab-bar-height: 64px;
+}
+
+.tab-bar {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 1;
+  background: var(--paper);
   border-top: 1px solid var(--line);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.tab-bar-inner {
+  display: flex;
+  max-width: 480px;
+  height: var(--tab-bar-height);
+  margin: 0 auto;
+  padding: 0 var(--s-2);
+}
+
+.tab {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-1);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--ink-soft);
+  text-decoration: none;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tab[aria-current] {
+  font-weight: 600;
+  color: var(--cobalt);
+}
+
+.tab:focus-visible {
+  outline: 2px solid var(--cobalt);
+  outline-offset: -4px;
+  border-radius: var(--r-tile);
+}
+
+.has-tab-bar #app {
+  padding:
+    calc(env(safe-area-inset-top) + var(--s-6))
+    var(--screen-pad)
+    calc(var(--tab-bar-height) + env(safe-area-inset-bottom) + var(--s-6));
+}
+
+.page-title {
+  margin: 0 0 var(--s-5);
+  font-family: var(--font-display);
+  font-size: 34px;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+
+.section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+
+.section-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.section-meta {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+/* Today. The header runs edge to edge, so this route drops the padding and
+   column that #app gives every other screen. */
+body[data-route='today'] #app {
+  max-width: none;
+  padding: 0 0 calc(var(--tab-bar-height) + env(safe-area-inset-bottom) + var(--s-5));
+}
+
+.home-header {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  min-height: 330px;
+  background: var(--cobalt);
+  color: var(--surface);
+  border-radius: 0 0 var(--r-header) var(--r-header);
+}
+
+/* Faded towards the left so the text stays readable. */
+.home-pattern {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  -webkit-mask-image: linear-gradient(to left, #000 10%, transparent 75%);
+  mask-image: linear-gradient(to left, #000 10%, transparent 75%);
+}
+
+.tile-line {
+  fill: none;
+  stroke: var(--cobalt-line);
+}
+
+.tile-dot {
+  fill: var(--turquoise);
+}
+
+.home-header-inner {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: calc(env(safe-area-inset-top) + var(--s-4)) var(--screen-pad) var(--s-5);
+}
+
+.home-date {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--on-cobalt-soft);
+}
+
+.home-hero {
+  max-width: 300px;
+  margin: var(--s-3) 0 var(--s-2);
+  font-family: var(--font-display);
+  font-size: 60px;
+  font-weight: 600;
+  line-height: 0.97;
+  letter-spacing: -0.02em;
+}
+
+.home-sub {
+  margin: 0;
+  font-size: 15px;
+  color: var(--on-cobalt-soft);
+}
+
+.home-start {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 52px;
+  margin-top: var(--s-4);
+  padding: 0 var(--s-5);
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--cobalt);
+  text-decoration: none;
+  background: var(--surface);
+  border-radius: var(--r-pill);
+}
+
+.home-start .icon {
+  width: 20px;
+  height: 20px;
+  stroke-width: 2;
+}
+
+.home-start:focus-visible {
+  outline: 2px solid var(--surface);
+  outline-offset: 3px;
+}
+
+.home-body {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: var(--s-5) var(--screen-pad) 0;
+}
+
+.box-tiles {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: var(--s-2);
+  margin: var(--s-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.box-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1;
+  font-size: 11px;
+  line-height: 1.25;
+  color: var(--ink);
+  border-radius: var(--r-tile);
+}
+
+.box-tile b {
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.box-tile-1 { background: var(--cobalt); color: var(--surface); }
+.box-tile-2 { background: var(--cobalt-2); color: var(--surface); }
+.box-tile-3 { background: var(--cobalt-3); }
+.box-tile-4 { background: var(--cobalt-4); }
+.box-tile-5 { background: var(--cobalt-5); }
+.box-tile-done { background: var(--turq-deep); color: var(--surface); }
+
+.box-tile .icon {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.5;
+}
+
+.home-rows {
+  margin: var(--s-5) 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.home-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: 68px;
+  padding: var(--s-3) 0;
+  color: var(--ink);
+  text-decoration: none;
+  border-bottom: 1px solid var(--line);
+}
+
+.home-row:focus-visible {
+  outline: 2px solid var(--cobalt);
+  outline-offset: 2px;
+  border-radius: var(--r-tile);
+}
+
+.home-row > .icon {
+  width: 18px;
+  height: 18px;
+  color: var(--ink-soft);
+}
+
+.home-row-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r-tile);
+}
+
+.home-row-icon .icon {
+  width: 20px;
+  height: 20px;
+}
+
+.home-row-icon-class { background: var(--turq-dim); color: var(--turq-deep); }
+.home-row-icon-slipping { background: var(--bole-dim); color: var(--bole); }
+.home-row-icon-practice { background: var(--cobalt-dim); color: var(--cobalt); }
+
+.home-row-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.home-row-title,
+.home-row-meta {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home-row-title {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.home-row-meta {
+  font-size: 13px;
+  color: var(--ink-soft);
 }
 
 .today-screen {
@@ -193,33 +409,13 @@ body {
   gap: var(--s-6);
 }
 
-.today-counts {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-1);
-}
-
-.today-count-line {
-  margin: 0;
-  font-size: 40px;
-  font-weight: 500;
-  letter-spacing: -0.02em;
-  color: var(--ink);
-}
-
-.today-count-secondary {
-  font-size: 16px;
-  font-weight: 400;
-  color: var(--ink-soft);
-}
-
 .today-message {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 500;
-  color: var(--turquoise);
+  margin: 0 0 var(--s-5);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--turq-deep);
   background: var(--turq-dim);
-  border-radius: var(--r-md);
+  border-radius: var(--r-input);
   padding: var(--s-3) var(--s-4);
 }
 
@@ -367,16 +563,8 @@ body {
   overflow-wrap: anywhere;
 }
 
-.disclosure {
-  margin-bottom: var(--s-3);
-}
-
-.disclosure-body {
-  padding: var(--s-4) 0 0;
-}
-
 /* Shared "this is a tappable action" look: a bordered row with a trailing
-   arrow, used for <summary> disclosure triggers. */
+   arrow. */
 .action-row {
   display: flex;
   align-items: center;
@@ -394,11 +582,6 @@ body {
   padding: var(--s-4);
   min-height: 52px;
   cursor: pointer;
-  list-style: none;
-}
-
-.action-row::-webkit-details-marker {
-  display: none;
 }
 
 .action-row-arrow::after {
@@ -407,10 +590,6 @@ body {
   line-height: 1;
   color: var(--ink-faint);
   flex-shrink: 0;
-}
-
-.disclosure[open] > .action-row-arrow::after {
-  transform: rotate(90deg);
 }
 
 .word-form {

@@ -1,109 +1,180 @@
 import { listCards, listWords, getMeta } from '../db.js';
 import { dueCounts, todayString } from '../scheduler.js';
+import { BOXES, countBoxes, estimateMinutes, isSlipping, latestClass, nextDue } from '../wordstats.js';
+import { escapeHtml, firstAlt, formatShortDate, formatTurkishDate, groupCardsByWord, plural } from './format.js';
+import { ICONS } from './icons.js';
 import { takePasteMessage } from './paste.js';
-import { renderStats } from './stats.js';
-import { renderWordList, renderDataPanel, requestEditWord } from './words.js';
+import { requestWordFilter } from './words.js';
 
-const BACKLOG_THRESHOLD = 10;
+const SLIPPING_NAMES = 4;
 
-function daysBetween(today, dateStr) {
-  const [y1, m1, d1] = today.split('-').map(Number);
-  const [y2, m2, d2] = dateStr.split('-').map(Number);
-  const a = new Date(y1, m1 - 1, d1);
-  const b = new Date(y2, m2 - 1, d2);
-  return Math.round((b - a) / 86400000);
+// Only the first visit to an empty app opens Add by itself. Doing it every
+// time would trap a new phone there, with no way to reach Import.
+let offeredAdd = false;
+
+// İznik star tile: a square and the same square turned 45 degrees.
+const TILE_PATTERN = `
+  <svg class="home-pattern" aria-hidden="true" focusable="false">
+    <defs>
+      <pattern id="iznik-tile" width="56" height="56" patternUnits="userSpaceOnUse">
+        <rect class="tile-line" x="14" y="14" width="28" height="28"/>
+        <rect class="tile-line" x="14" y="14" width="28" height="28" transform="rotate(45 28 28)"/>
+        <circle class="tile-dot" cx="28" cy="28" r="2.5"/>
+      </pattern>
+    </defs>
+    <rect width="100%" height="100%" fill="url(#iznik-tile)"/>
+  </svg>`;
+
+function comingUp(next, notMet) {
+  if (!next) return notMet > 0 ? `${plural(notMet, 'new word')} for tomorrow` : 'Nothing else is scheduled';
+  const when = next.inDays === 1 ? 'tomorrow' : `in ${next.inDays} days`;
+  return `${plural(next.count, 'word')} due ${when}`;
 }
 
-function findNextDue(cards, today) {
-  const future = cards.filter(c => c.level >= 1 && c.level <= 6 && c.due_at && c.due_at > today);
-  if (future.length === 0) return null;
-  const date = future.reduce((min, c) => (c.due_at < min ? c.due_at : min), future[0].due_at);
-  const count = future.filter(c => c.due_at === date).length;
-  return { date, count };
-}
-
-// The hero. One button, no journeys — see design-spec.md §6c for why
-// Practice stays a text link rather than a second button.
-async function todaySectionHtml(notice) {
-  const today = todayString();
-  const cards = await listCards();
-  const meta = await getMeta();
-  const counts = dueCounts(cards, today, meta);
-
-  let countsHtml;
-  let primaryButtonHtml = '';
-
-  if (counts.due === 0 && counts.newAvailable === 0) {
-    const next = findNextDue(cards, today);
-    let message = 'Nothing due today.';
-    if (next) {
-      const diff = daysBetween(today, next.date);
-      const word = next.count === 1 ? 'word' : 'words';
-      message +=
-        diff === 1 ? ` ${next.count} ${word} due tomorrow.` : ` ${next.count} ${word} due in ${diff} days.`;
-    }
-    countsHtml = `<p class="today-finished">${message}</p>`;
-  } else if (counts.due === 0) {
-    const word = counts.newAvailable === 1 ? 'word' : 'words';
-    countsHtml = `<p class="today-finished">Nothing due today.</p>`;
-    primaryButtonHtml = `<a class="btn-primary" href="#/session">Learn ${counts.newAvailable} new ${word}</a>`;
-  } else {
-    const parts = [`<p class="today-count-line">${counts.due} due</p>`];
-    if (counts.due >= BACKLOG_THRESHOLD) {
-      parts.push(`<p class="today-count-line today-count-secondary">Big backlog — worth catching up before new words.</p>`);
-    } else if (counts.newAvailable > 0) {
-      const word = counts.newAvailable === 1 ? 'word' : 'words';
-      parts.push(`<p class="today-count-line today-count-secondary">${counts.newAvailable} new ${word} waiting</p>`);
-    }
-    countsHtml = `<div class="today-counts">${parts.join('')}</div>`;
-    primaryButtonHtml = `<a class="btn-primary" href="#/session">Start</a>`;
+function heroFor({ wordCount, due, newAvailable, notMet, next }) {
+  if (wordCount === 0) {
+    return { title: 'No words yet', sub: 'Add a few to start', action: 'Add words', href: '#/add' };
   }
-
-  return `
-    <div class="screen today-screen">
-      ${notice ? `<p class="today-message" role="status">${notice}</p>` : ''}
-      <h1 class="screen-title">Today</h1>
-      ${countsHtml}
-      ${primaryButtonHtml}
-      <a class="btn-quiet" href="#/practice">Practice</a>
-    </div>
-  `;
+  if (due > 0) {
+    const minutes = `about\u00a0${estimateMinutes(due)}\u00a0min`;
+    const waiting = notMet > 0 ? `${plural(notMet, 'new word')} ${notMet === 1 ? 'waits' : 'wait'} after that · ` : '';
+    return {
+      title: `${due} to review`,
+      sub: waiting ? waiting + minutes : minutes[0].toUpperCase() + minutes.slice(1),
+      action: 'Start review',
+      href: '#/session'
+    };
+  }
+  // New words only enter through a session, so this state needs a button too.
+  if (newAvailable > 0) {
+    return {
+      title: `${newAvailable} to learn`,
+      sub: `Nothing to review · about\u00a0${estimateMinutes(newAvailable)}\u00a0min`,
+      action: 'Start learning',
+      href: '#/session'
+    };
+  }
+  return { title: 'All done for today', sub: comingUp(next, notMet) };
 }
 
-export async function renderHome(root) {
-  // No onboarding screen (BUILD-SPEC.md §8) — a brand-new, empty database
-  // opens straight into the add-word page instead of an empty dashboard.
-  const words = await listWords();
-  if (words.length === 0) {
+function heroHtml(hero, today) {
+  return `
+    <header class="home-header">
+      ${TILE_PATTERN}
+      <div class="home-header-inner">
+        <p class="home-date" lang="tr">${formatTurkishDate(today)}</p>
+        <h1 class="home-hero">${hero.title}</h1>
+        <p class="home-sub">${hero.sub}</p>
+        ${hero.action ? `<a class="home-start" href="${hero.href}">${hero.action}${ICONS.arrow}</a>` : ''}
+      </div>
+    </header>`;
+}
+
+function boxHtml({ boxes, learning, done }) {
+  return `
+    <section class="home-box" aria-labelledby="home-box-title">
+      <div class="section-head">
+        <h2 class="section-title" id="home-box-title">Your box</h2>
+        <p class="section-meta">${learning} learning · ${done} mastered</p>
+      </div>
+      <ul class="box-tiles">
+        ${BOXES.map(b => `<li class="box-tile box-tile-${b}"><b>${boxes[b]}</b><span>box ${b}</span></li>`).join('')}
+        <li class="box-tile box-tile-done" aria-label="${done} mastered">${ICONS.tick}<b>${done}</b></li>
+      </ul>
+    </section>`;
+}
+
+function rowHtml({ id, tone, icon, title, meta, href }) {
+  return `
+    <li>
+      <a class="home-row" id="${id}" href="${href}">
+        <span class="home-row-icon home-row-icon-${tone}">${icon}</span>
+        <span class="home-row-text">
+          <span class="home-row-title">${title}</span>
+          <span class="home-row-meta">${meta}</span>
+        </span>
+        ${ICONS.chevron}
+      </a>
+    </li>`;
+}
+
+function rowsFor({ lastClass, slipping, learning }) {
+  const rows = [];
+  if (lastClass) {
+    const notMet = lastClass.notMet > 0 ? `${lastClass.notMet} not met yet` : 'all met';
+    rows.push({
+      id: 'row-class',
+      tone: 'class',
+      icon: ICONS.classList,
+      title: `Class · ${formatShortDate(lastClass.date)}`,
+      meta: `${plural(lastClass.added, 'word')} added · ${notMet}`,
+      href: '#/words',
+      filter: { type: 'tag', tag: lastClass.tag }
+    });
+  }
+  if (slipping.length > 0) {
+    rows.push({
+      id: 'row-slipping',
+      tone: 'slipping',
+      icon: ICONS.slipping,
+      title: `${plural(slipping.length, 'word')} ${slipping.length === 1 ? 'keeps' : 'keep'} slipping`,
+      meta: slipping.slice(0, SLIPPING_NAMES).map(w => escapeHtml(firstAlt(w.tr))).join(' · '),
+      href: '#/words',
+      filter: { type: 'struggling' }
+    });
+  }
+  // Practice draws from boxes 1–5, so before that it would open on nothing.
+  if (learning > 0) {
+    rows.push({
+      id: 'row-practice',
+      tone: 'practice',
+      icon: ICONS.practice,
+      title: 'Practice',
+      meta: 'Free drill · nothing is scored',
+      href: '#/practice'
+    });
+  }
+  return rows;
+}
+
+export async function renderToday(root) {
+  const today = todayString();
+  const [words, cards, meta] = await Promise.all([listWords(), listCards(), getMeta()]);
+
+  if (words.length === 0 && !offeredAdd) {
+    offeredAdd = true;
     location.hash = '#/add';
     return;
   }
 
-  root.innerHTML = `
-    <div class="home-section">${await todaySectionHtml(takePasteMessage())}</div>
-    <div class="home-section" id="home-stats"></div>
-    <div class="home-section" id="home-words"></div>
-    <div class="home-section" id="home-data"></div>
-  `;
-
-  // Progress and Words cross-link: a Progress tap filters the Words list
-  // (the actual point of the single page). Data mutations (import/erase)
-  // need both of them refreshed afterwards.
-  const listController = await renderWordList(root.querySelector('#home-words'), {
-    onEditRequest: requestEditWord
+  const cardsByWord = groupCardsByWord(cards);
+  const { due, newAvailable } = dueCounts(cards, today, meta);
+  const counts = countBoxes(words, cardsByWord);
+  const hero = heroFor({
+    wordCount: words.length,
+    due,
+    newAvailable,
+    notMet: counts.notMet,
+    next: nextDue(cards, today)
   });
+  const rows = rowsFor({
+    lastClass: latestClass(words, cardsByWord),
+    slipping: words.filter(w => isSlipping(cardsByWord.get(w.id))),
+    learning: counts.learning
+  });
+  const message = takePasteMessage();
 
-  async function renderProgress() {
-    await renderStats(root.querySelector('#home-stats'), {
-      onFilterClick: filter => listController.setFilter(filter)
-    });
-  }
+  root.innerHTML = `
+    <div class="home">
+      ${heroHtml(hero, today)}
+      <div class="home-body">
+        ${message ? `<p class="today-message" role="status">${message}</p>` : ''}
+        ${boxHtml(counts)}
+        ${rows.length > 0 ? `<ul class="home-rows">${rows.map(rowHtml).join('')}</ul>` : ''}
+      </div>
+    </div>`;
 
-  await renderProgress();
-
-  await renderDataPanel(root.querySelector('#home-data'), {
-    onDataChanged: async () => {
-      await Promise.all([listController.reload(), renderProgress()]);
-    }
+  rows.filter(r => r.filter).forEach(r => {
+    root.querySelector(`#${r.id}`).addEventListener('click', () => requestWordFilter(r.filter));
   });
 }
