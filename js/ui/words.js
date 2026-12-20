@@ -66,6 +66,7 @@ export async function renderAddWordPage(root) {
         <button type="button" class="icon-close" id="add-word-close" aria-label="Cancel">&times;</button>
         <h1 class="screen-title">${editingWord ? 'Edit word' : 'Add a new word'}</h1>
       </div>
+      ${editingWord ? '' : '<button type="button" class="action-row action-row-arrow add-word-paste" id="add-word-paste">Paste a list</button>'}
       <form id="word-form" class="word-form" novalidate>
         <label class="field">
           <span class="field-label">Turkish</span>
@@ -113,6 +114,9 @@ export async function renderAddWordPage(root) {
 
   root.querySelector('#add-word-close').addEventListener('click', goBack);
   root.querySelector('#f-cancel').addEventListener('click', goBack);
+  root.querySelector('#add-word-paste')?.addEventListener('click', () => {
+    location.hash = '#/paste';
+  });
 
   form.addEventListener('submit', async e => {
     e.preventDefault();

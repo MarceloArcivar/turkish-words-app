@@ -1,5 +1,6 @@
 import { listCards, listWords, getMeta } from '../db.js';
 import { dueCounts, todayString } from '../scheduler.js';
+import { takePasteMessage } from './paste.js';
 import { renderStats } from './stats.js';
 import { renderWordList, renderDataPanel, requestEditWord } from './words.js';
 
@@ -23,7 +24,7 @@ function findNextDue(cards, today) {
 
 // The hero. One button, no journeys — see design-spec.md §6c for why
 // Practice stays a text link rather than a second button.
-async function todaySectionHtml() {
+async function todaySectionHtml(notice) {
   const today = todayString();
   const cards = await listCards();
   const meta = await getMeta();
@@ -60,6 +61,7 @@ async function todaySectionHtml() {
 
   return `
     <div class="screen today-screen">
+      ${notice ? `<p class="today-message" role="status">${notice}</p>` : ''}
       <h1 class="screen-title">Today</h1>
       ${countsHtml}
       ${primaryButtonHtml}
@@ -78,7 +80,7 @@ export async function renderHome(root) {
   }
 
   root.innerHTML = `
-    <div class="home-section">${await todaySectionHtml()}</div>
+    <div class="home-section">${await todaySectionHtml(takePasteMessage())}</div>
     <div class="home-section" id="home-stats"></div>
     <div class="home-section" id="home-words"></div>
     <div class="home-section" id="home-data"></div>

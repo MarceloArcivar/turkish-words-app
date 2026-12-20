@@ -127,6 +127,12 @@ body {
   }
 }
 
+/* The paste preview needs two editable columns side by side, so on an iPad
+   it gets more room than the other full-page routes. */
+#app:has(.paste-screen) {
+  max-width: 720px;
+}
+
 .home-section + .home-section {
   margin-top: var(--s-7);
   padding-top: var(--s-6);
@@ -158,6 +164,16 @@ body {
   font-size: 16px;
   font-weight: 400;
   color: var(--ink-soft);
+}
+
+.today-message {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--turquoise);
+  background: var(--turq-dim);
+  border-radius: var(--r-md);
+  padding: var(--s-3) var(--s-4);
 }
 
 .today-finished {
@@ -204,6 +220,104 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+.add-word-paste {
+  margin-bottom: var(--s-5);
+}
+
+.field textarea {
+  font-size: 16px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.paste-toolbar {
+  display: flex;
+  justify-content: space-between;
+}
+
+.paste-rows {
+  list-style: none;
+  margin: 0 0 var(--s-2);
+  padding: 0;
+}
+
+.paste-row {
+  display: grid;
+  grid-template-columns: 32px 1fr 1fr 44px;
+  align-items: center;
+  column-gap: var(--s-2);
+  padding: var(--s-2) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.paste-head {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-soft);
+}
+
+.paste-tick {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.paste-tick input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--cobalt);
+}
+
+/* 16px is the smallest size iOS does not zoom into on focus. */
+.paste-input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  font-family: inherit;
+  font-size: 16px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line-firm);
+  border-radius: var(--r-sm);
+  padding: var(--s-2);
+}
+
+.paste-input:focus,
+.paste-swap:focus-visible {
+  outline: 2px solid var(--cobalt);
+  outline-offset: 1px;
+}
+
+.paste-row-off .paste-input {
+  color: var(--ink-faint);
+}
+
+.paste-swap {
+  min-height: 44px;
+  font-family: inherit;
+  font-size: 20px;
+  color: var(--cobalt);
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.paste-note {
+  grid-column: 2 / -1;
+  margin: var(--s-1) 0 0;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.paste-unreadable-list {
+  margin: var(--s-1) 0 0;
+  padding-left: var(--s-5);
+  font-size: 13px;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
 }
 
 .disclosure {
@@ -275,7 +389,8 @@ body {
   color: var(--ink-faint);
 }
 
-.field input {
+.field input,
+.field textarea {
   font-family: inherit;
   font-size: 20px;
   font-weight: 400;
@@ -287,7 +402,8 @@ body {
   min-height: 44px;
 }
 
-.field input:focus {
+.field input:focus,
+.field textarea:focus {
   outline: 2px solid var(--cobalt);
   outline-offset: 1px;
 }
@@ -314,6 +430,11 @@ body {
   padding: var(--s-3) var(--s-5);
   min-height: 44px;
   cursor: pointer;
+}
+
+.btn-primary:disabled {
+  background: var(--line-firm);
+  cursor: default;
 }
 
 .btn-primary:focus-visible {

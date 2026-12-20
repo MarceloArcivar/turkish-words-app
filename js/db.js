@@ -30,11 +30,10 @@ function newCard(wordId, direction) {
   };
 }
 
-export async function addWord({ tr, en, example = '', tags = '' }) {
-  const id = crypto.randomUUID();
+function newWord({ tr, en, example = '', tags = '' }) {
   const timestamp = nowIso();
-  const word = {
-    id,
+  return {
+    id: crypto.randomUUID(),
     tr: tr.trim(),
     en: en.trim(),
     example: example.trim(),
@@ -43,10 +42,22 @@ export async function addWord({ tr, en, example = '', tags = '' }) {
     updated_at: timestamp,
     deleted: false
   };
+}
+
+// One transaction for the whole list, so a failure part-way leaves nothing
+// behind rather than half a class.
+export async function addWords(entries) {
+  const words = entries.map(newWord);
+  const cards = words.flatMap(w => [newCard(w.id, 'tr_to_en'), newCard(w.id, 'en_to_tr')]);
   await db.transaction('rw', db.words, db.cards, async () => {
-    await db.words.add(word);
-    await db.cards.bulkAdd([newCard(id, 'tr_to_en'), newCard(id, 'en_to_tr')]);
+    await db.words.bulkAdd(words);
+    await db.cards.bulkAdd(cards);
   });
+  return words;
+}
+
+export async function addWord(entry) {
+  const [word] = await addWords([entry]);
   return word;
 }
 
