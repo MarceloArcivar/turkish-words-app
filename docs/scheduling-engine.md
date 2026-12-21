@@ -86,7 +86,8 @@ This fires the mastered moment (`design-spec.md` §5).
 **Correct, level 6** — level becomes 7 (retired), `due_at` null. Never
 scheduled again. No celebration; that already happened.
 
-**Wrong, levels 1–5** — level becomes 1, due `today + 1`.
+**Wrong, levels 1–5** — level drops two, never below 1, due `today + 1`.
+So 5 → 3, 4 → 2, and 3, 2 or 1 → 1. See below.
 
 **Wrong, level 6** — level becomes 3, due `today + 7`. Not level 1: the word
 was genuinely learned once and will re-climb quickly. Sending it to the very
@@ -96,20 +97,28 @@ Level 0 never reaches this function. See §4.
 
 `last_reviewed_at` is set to now. `correct_count` or `wrong_count` increments.
 
-### On dropping to level 1
+### On dropping two levels
 
-Classic Leitner, and harsh — a word at level 5 forgotten once goes back to the
-beginning. It is also honest: forgetting after 35 days means the word was not
-learned, and the interval that produced that failure should not repeat.
+Classic Leitner sends a forgotten card back to level 1. In use that proved too
+harsh: a single slip on a word known for weeks erased all of that progress,
+and the daily due list filled with words that were mostly known, crowding out
+the ones that needed the work.
 
-Both this and the six-month behaviour are constants, so the softer variant is
-one line:
+Dropping two levels still costs something real. A level 5 card lands at 3, so
+it is typed again within days instead of in five weeks, and the interval that
+let it slip does not repeat straight away. But one mistake no longer counts
+as never having learned the word. A word that really is forgotten keeps
+failing and reaches level 1 within a couple of reviews anyway.
+
+The rule is one constant, so switching back is one word:
 
 ```js
-export const FAILURE_MODE = 'reset';   // or 'demote_one'
+export const FAILURE_MODE = 'demote_two';   // or 'reset', 'demote_one'
 ```
 
-Do not change the default without using it for a month first.
+`reset` sends every wrong card to level 1; `demote_one` drops one level. None
+of the modes touches the six-month rule above, which stays separate. Cards
+need no migration: a change applies from the next wrong answer on.
 
 ## 4. Introducing a new word
 
@@ -336,7 +345,8 @@ list recalculates on `visibilitychange`, not on a timer.
 - Level 5 correct gives level 6 due 180 days out.
 - Level 6 correct gives level 7 with null `due_at`.
 - Level 6 wrong gives level 3 due 7 days out, **not** level 1.
-- Level 5 wrong gives level 1 due tomorrow.
+- Wrong at levels 5, 4, 3, 2, 1 gives 3, 2, 1, 1, 1, due tomorrow, and
+  `wrong_count` goes up by one.
 - A card due three days ago appears in today's session.
 - A card due tomorrow does not.
 - **With 10 or more cards due, zero new words are introduced.**

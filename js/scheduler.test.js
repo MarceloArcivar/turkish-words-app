@@ -73,11 +73,23 @@ test('level 6 wrong gives level 3 due 7 days out, not level 1', () => {
   assert.equal(next.due_at, '2026-01-08');
 });
 
-test('level 5 wrong gives level 1 due tomorrow', () => {
-  const c = card({ level: 5 });
+// FAILURE_MODE 'demote_two': two boxes down, never below box 1.
+for (const [from, to] of [[5, 3], [4, 2], [3, 1], [2, 1], [1, 1]]) {
+  test(`box ${from} wrong gives box ${to} due tomorrow`, () => {
+    const c = card({ level: from, due_at: '2026-01-01', wrong_count: 2 });
+    const next = applyReview(c, false, '2026-01-01');
+    assert.equal(next.level, to);
+    assert.equal(next.due_at, '2026-01-02');
+    assert.equal(next.wrong_count, 3);
+  });
+}
+
+test('mastered wrong still gives box 3 due 7 days out with demote_two', () => {
+  const c = card({ level: 6, due_at: '2026-01-01' });
   const next = applyReview(c, false, '2026-01-01');
-  assert.equal(next.level, 1);
-  assert.equal(next.due_at, '2026-01-02');
+  assert.equal(next.level, 3);
+  assert.equal(next.due_at, '2026-01-08');
+  assert.equal(next.wrong_count, 1);
 });
 
 test('applyReview does not mutate its input', () => {

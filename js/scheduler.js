@@ -25,7 +25,11 @@ export const LEVEL_RETIRED = 7;
 export const MASTERED_CHECK_DAYS = 180;
 export const MASTERED_FAIL_LEVEL = 3;
 
-export const FAILURE_MODE = 'reset'; // or 'demote_one'
+export const FAILURE_MODE = 'demote_two'; // or 'reset', 'demote_one'
+
+// Boxes a wrong answer costs in each mode. Never below box 1.
+const FAILURE_DROP = { reset: Infinity, demote_one: 1, demote_two: 2 };
+if (!(FAILURE_MODE in FAILURE_DROP)) throw new Error(`Unknown FAILURE_MODE: ${FAILURE_MODE}`);
 
 export const DEFAULTS = {
   reviewTarget: 10,
@@ -94,7 +98,7 @@ export function applyReview(card, wasCorrect, today) {
     next.level = MASTERED_FAIL_LEVEL;
     next.due_at = addDays(today, 7);
   } else {
-    next.level = FAILURE_MODE === 'demote_one' ? Math.max(1, card.level - 1) : 1;
+    next.level = Math.max(1, card.level - FAILURE_DROP[FAILURE_MODE]);
     next.due_at = addDays(today, 1);
   }
   return next;
