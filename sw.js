@@ -1,6 +1,6 @@
 // Bump CACHE_VERSION on every deploy that changes a cached file. That is
 // what forces stale caches out — see CLAUDE.md non-negotiable 3.
-const CACHE_VERSION = 'v19';
+const CACHE_VERSION = 'v20';
 const CACHE_NAME = `vocab-${CACHE_VERSION}`;
 
 // The only cross-origin files ever cached: exact pinned versions on esm.sh
@@ -42,6 +42,8 @@ const APP_SHELL = [
   './js/listparser.js',
   './js/config.js',
   './js/supabase.js',
+  './js/sync.js',
+  './js/syncmerge.js',
   './js/ui/format.js',
   './js/ui/icons.js',
   './js/ui/nav.js',

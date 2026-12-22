@@ -121,15 +121,47 @@ export function onAuthChange(callback) {
   };
 }
 
-// Connection test only: counts the signed-in user's rows in public.words.
-// Row Level Security limits the count to their own rows.
-export async function countMyWords() {
+// Rows as the server stores them: sync.js shapes them both ways with
+// syncmerge.js. Each call returns { … } or { error, offline } and never throws.
+const PAGE_SIZE = 1000;
+
+function failure(error) {
+  return { error: friendlyMessage(error), offline: isNetworkError(error) };
+}
+
+// Insert or update by id. The server fills user_id and synced_at, and its
+// trigger ignores an update that isn't newer than the stored row.
+export async function upsertRows(table, rows) {
   try {
     const client = await getClient();
-    const { count, error } = await client.from('words').select('*', { count: 'exact', head: true });
-    if (error) return { error: friendlyMessage(error) };
-    return { count };
+    const { error } = await client.from(table).upsert(rows, { onConflict: 'id' });
+    return error ? failure(error) : {};
   } catch (error) {
-    return { error: friendlyMessage(error) };
+    return failure(error);
+  }
+}
+
+// Every row with synced_at after `since` (or every row, when since is null),
+// oldest first, a page at a time. New writes land at the end of that order,
+// so paging by offset can't skip one.
+export async function fetchChangedRows(table, since) {
+  try {
+    const client = await getClient();
+    const rows = [];
+    for (let from = 0; ; from += PAGE_SIZE) {
+      let query = client
+        .from(table)
+        .select('*')
+        .order('synced_at', { ascending: true })
+        .order('id', { ascending: true })
+        .range(from, from + PAGE_SIZE - 1);
+      if (since) query = query.gt('synced_at', since);
+      const { data, error } = await query;
+      if (error) return failure(error);
+      rows.push(...data);
+      if (data.length < PAGE_SIZE) return { rows };
+    }
+  } catch (error) {
+    return failure(error);
   }
 }

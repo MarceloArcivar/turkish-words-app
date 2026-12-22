@@ -19,6 +19,7 @@ import { ICONS } from './icons.js';
 import { takeMessageHtml } from './nav.js';
 import { wordsToCsv, csvToRows, parseImportRow } from '../backup.js';
 import { renderAccount } from './account.js';
+import { getSyncState } from '../sync.js';
 
 const STALE_BACKUP_DAYS = 14;
 const PAGE_SIZE = 50;
@@ -242,8 +243,8 @@ export async function renderWords(root) {
 }
 
 // A quiet section at the bottom: export, import, account, erase — in
-// increasing order of danger. Signing in syncs nothing yet, so this CSV is
-// still the only backup there is, and erasing is permanent on this device.
+// increasing order of danger. Sync is optional, so the CSV stays the backup
+// that works without an account.
 export async function renderDataPanel(root, { onDataChanged } = {}) {
   root.innerHTML = `
     <section class="data-section">
@@ -274,6 +275,7 @@ export async function renderDataPanel(root, { onDataChanged } = {}) {
       <button type="button" class="data-action data-danger" id="erase-toggle">Erase everything</button>
       <div id="erase-panel" class="danger-panel" hidden>
         <p>This deletes every word and all progress on this device. This cannot be undone.</p>
+        <p id="erase-sync-note" hidden>You're signed in, so your words will come back from your account on the next sync. To keep this device empty, sign out first.</p>
         <button type="button" class="btn-outline" id="erase-export">Export a backup first</button>
         <label class="field">
           <span class="field-label">Type DELETE to confirm</span>
@@ -417,12 +419,13 @@ export async function renderDataPanel(root, { onDataChanged } = {}) {
     if (onDataChanged) await onDataChanged();
   });
 
-  // Erasing is a tombstone-free full wipe (deleteAllData, db.js) — there's
-  // no other device for a soft delete to protect against here, so a typed
-  // confirmation is the only safeguard against a mis-tap at the bottom of
-  // a long scroll.
+  // Erasing is a tombstone-free full wipe of this device only (deleteAllData,
+  // db.js): nothing is sent to the server, so a signed-in device simply pulls
+  // the account again. A typed confirmation is the only safeguard against a
+  // mis-tap at the bottom of a long scroll.
   eraseToggleBtn.addEventListener('click', () => {
     erasePanel.hidden = !erasePanel.hidden;
+    root.querySelector('#erase-sync-note').hidden = !getSyncState().user;
     eraseInput.value = '';
     eraseConfirmBtn.disabled = true;
   });
@@ -444,7 +447,7 @@ export async function renderDataPanel(root, { onDataChanged } = {}) {
 
   await refreshBackupHint();
 
-  // Not awaited: the account block may need to load a library from the
-  // network, and the rest of the panel must never wait on that.
-  renderAccount(root.querySelector('#account-panel'));
+  // Nothing in the account block waits on the network before drawing; sync
+  // state lives in sync.js and the block only reflects it.
+  renderAccount(root.querySelector('#account-panel'), { onExport: exportCsv });
 }

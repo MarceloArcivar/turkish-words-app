@@ -1,14 +1,15 @@
 # data-model.md
 
-Two tables, local only, stored in the browser via Dexie/IndexedDB. There is no
-server copy — see `backup.md` for how data survives a lost or reset device.
+Two tables stored in the browser via Dexie/IndexedDB, plus a local-only
+`meta` table. While signed in, `words` and `cards` sync to identical tables
+in Supabase. See `sync.md`, and `backup.md` for the backup that needs no account.
 
 ## 1. Field conventions
 
 | Field | Type | Notes |
 |---|---|---|
 | `id` | uuid string | `crypto.randomUUID()`, generated **on the device** |
-| `updated_at` | ISO 8601 string | Set locally whenever the row changes |
+| `updated_at` | ISO 8601 string | Set to now on **every** write, `saveCard()` included. Sync pushes and resolves conflicts by it. Compare with `parseTime()`, never as strings |
 | `deleted` | boolean | Tombstone. See `CLAUDE.md` non-negotiable 2 |
 
 Never use the Turkish word as a key, and never use an autoincrementing
@@ -63,7 +64,14 @@ Unique constraint on `(word_id, direction)`, enforced in application code —
 
 | Key | Purpose |
 |---|---|
-| `new_introduced_today` | `YYYY-MM-DD:count`, caps daily new cards |
+| `new_introduced_today` | `YYYY-MM-DD:count`, caps daily new cards. Per device |
+| `last_backup_at` | When a CSV was last exported from this device |
+| `local_owner_user_id` | The account this device's words belong to. Absent until the first sign-in |
+| `sync_last_push_at` | When the last fully successful push started |
+| `sync_pull_cursor` | Newest server `synced_at` pulled, as the server wrote it |
+| `sync_last_success_at` | For "Synced 2 min ago" |
+
+`meta` never syncs. Sync's keys are explained in `sync.md` §10.
 
 No streak key. Streaks are deliberately absent from this app —
 `scheduling-engine.md` §10 and `BUILD-SPEC.md` §11.
@@ -89,8 +97,12 @@ block, not a data loss event.
 
 ## 6. Where the data actually lives
 
-There is no server table. The only copy of this data outside the one device's
-IndexedDB is whatever CSV file the owner has manually downloaded — see
-`backup.md`. Non-negotiable 4 in `CLAUDE.md` (install to the Home Screen) and
-non-negotiable 5 (encourage backups) exist specifically because there is no
-safety net beyond that.
+On each device, in IndexedDB. While signed in, `words` and `cards` also live
+in Supabase (`public.words`, `public.cards`). The server adds two columns
+the app never sends or stores: `user_id` and `synced_at`. The server never
+deletes rows. Tombstones sync like any other change. Card date fields are
+Postgres `date`, matching the `YYYY-MM-DD` strings above.
+
+Signed out, or never signed in, the device's IndexedDB is the only copy, and
+a CSV export (`backup.md`) is the only safety net. That is why
+non-negotiables 4 and 5 in `CLAUDE.md` still matter.

@@ -5,13 +5,15 @@ Read this before writing any code. It governs everything.
 ## What this is
 
 A personal Turkish vocabulary trainer using the Leitner spaced-repetition
-system. Single user, single device. Runs as an installable PWA. Works fully
-offline and fully signed out. An **optional** Supabase backend exists for
-signing in. Syncing words to it is planned but not built yet.
+system. Single user. Runs as an installable PWA. Works fully offline and
+fully signed out. It is **local-first**: each device keeps its own complete
+copy in the browser's local storage. Signing in to the **optional** Supabase
+backend only adds two-way sync of words and progress across your devices.
+Signing out only stops syncing, and never deletes words from the device. See
+`docs/sync.md`.
 
-Data lives in the browser's local storage on that one device. Backup and
-bulk word entry both go through the same mechanism: exporting and importing a
-CSV file by hand. See `backup.md`.
+Backup and bulk word entry both go through the same mechanism: exporting and
+importing a CSV file by hand. See `backup.md`.
 
 ## Stack — do not substitute
 
@@ -21,7 +23,7 @@ CSV file by hand. See `backup.md`.
 - **Dexie** for local storage (wrapper over IndexedDB).
 - No CSS framework. Hand-written CSS with custom properties.
 - No state management library.
-- **@supabase/supabase-js** for the optional backend (sign-in, and later sync).
+- **@supabase/supabase-js** for the optional backend (sign-in and sync).
   The project, its tables and Row Level Security are set up outside this repo
   and are not changed from here.
 - Third-party libraries are ES modules from esm.sh, **pinned to an exact
@@ -39,14 +41,19 @@ If a task seems to need a dependency, stop and ask rather than adding one.
 Every read and every write goes straight to Dexie. No path exists where a
 button press in Today, Review, Words or Progress waits on a network response.
 
-The Supabase backend sits *beside* Dexie, never between the UI and its data:
+Sync sits *beside* Dexie, never between the UI and its data:
 
-    UI  ->  Dexie
-            js/supabase.js  ->  Supabase   (optional; the only file that talks to it)
+    UI  ->  Dexie  <-  js/sync.js  ->  js/supabase.js  ->  Supabase
+                       (only while signed in; never awaited by the UI)
 
 This means:
 - **`js/supabase.js` is the only file that may talk to Supabase.** Nothing
-  else imports the library or calls the Supabase URL.
+  else imports the library or calls the Supabase URL. `js/sync.js` decides
+  what to push and pull; the rules it follows are pure functions in
+  `js/syncmerge.js`.
+- Sync is fire-and-forget. Its errors go to the status line in the account
+  block and are retried at the next trigger. It never blocks or interrupts
+  the UI.
 - The app is fully usable offline and signed out, always. When Supabase is
   unreachable, or its library can't load, only the account block in the data
   panel is affected. That is why `js/supabase.js` loads the library with a
@@ -64,22 +71,28 @@ This means:
    `deleted = true` instead. It costs nothing and it means a mis-tap is
    recoverable by direct database inspection rather than gone.
 3. **Never generate IDs server-side or by autoincrement.** `crypto.randomUUID()`
-   on the device, always. There is only one device, but this also keeps a CSV
-   backup safe to re-import without ID collisions.
+   on the device, always. That is what lets two devices create words offline
+   and sync later without collisions, and keeps a CSV backup safe to re-import.
 4. **The app must be installed to the Home Screen.** iOS evicts
    script-writable storage after roughly seven days without a visit for sites
    that are not installed, which would wipe the local database. This is the
-   single most important thing standing between the owner and data loss, given
-   there is no cloud copy yet.
-5. **Encourage regular backups.** Since there is no sync yet and no server copy,
-   the CSV export in `backup.md` is the only thing standing between "lost
-   phone" and "lost vocabulary." The app should make it easy and occasionally
-   suggest it, without being naggy about it.
+   single most important thing standing between the owner and data loss, and
+   syncing only protects you while you're signed in.
+5. **Encourage regular backups.** Sync is optional, so the CSV export in
+   `backup.md` remains the backup that works without an account, and the one
+   that survives a mistake that has already synced everywhere. The app should
+   make it easy and occasionally suggest it, without being naggy about it.
 6. **Never put the Supabase secret key or the database password anywhere in
    the repo**: not in code, config, docs, tests or commit messages. The app
    uses only the project URL and the *publishable* key, which are public by
    design and live in `js/config.js`. Row Level Security on the server decides
    what a signed-in user can see.
+7. **Every write to words or cards sets `updated_at` to now** (an ISO string),
+   including `saveCard()`. Sync pushes by it and resolves conflicts by it: a
+   write that skips it never syncs. **Never compare timestamps as strings**:
+   Postgres returns `…+00:00` and the app writes `…Z`. Use `parseTime()` from
+   `js/syncmerge.js`. Server-only columns (`user_id`, `synced_at`) are never
+   sent and never stored locally. `meta` never syncs.
 
 ## File layout
 
@@ -97,12 +110,13 @@ This means:
       motion.js         movement between screens, reduced-motion check
       wordstats.js      word-level counts for the tabs — pure functions
       config.js         Supabase URL + publishable key (public by design)
-      supabase.js       the ONLY file that talks to Supabase: sign-in, sign-out,
-                        session, connection test
+      supabase.js       the ONLY file that talks to Supabase: auth, upsert, fetch
+      sync.js           sync engine: triggers, push, pull, accounts and devices
+      syncmerge.js      sync rules — pure functions (which row wins, cursor…)
       ui/
         today.js         Today tab
         words.js         Words tab, backup/import panel
-        account.js       sign-in block inside the data panel
+        account.js       sign-in, sync status and sync questions, in the data panel
         stats.js         Progress tab
         sheet.js         the bottom sheet: open, close, swipe
         addsheet.js      Add and Edit word, inside the sheet
@@ -135,7 +149,7 @@ Read the spec before changing any screen.
 - ES modules, named exports.
 - `async/await`, never raw `.then()` chains.
 - Plain functions over classes. No inheritance.
-- `scheduler.js`, `matcher.js`, `wordstats.js` and `backup.js` are **pure**:
+- `scheduler.js`, `matcher.js`, `wordstats.js`, `backup.js` and `syncmerge.js` are **pure**:
   same input, same output, no I/O, no `Date.now()` inside them — pass the current time in as an
   argument. This is what makes them testable and what makes the logic
   reviewable.
@@ -153,6 +167,8 @@ Each phase must run and be usable before the next begins.
   (content + progress), CSV import with duplicate detection and a
   skip/overwrite choice per row. See `backup.md`.
 - **Phase 4** — polish. Stats, editing, the level-up moment, empty states.
+- **Phase 5** — optional sync. Supabase sign-in, then two-way sync of words
+  and cards. See `docs/sync.md`.
 
 ## When in doubt
 

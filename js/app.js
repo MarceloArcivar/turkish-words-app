@@ -6,6 +6,7 @@ import { renderToday } from './ui/today.js';
 import { renderSession, renderPractice } from './ui/review.js';
 import { renderWords } from './ui/words.js';
 import { renderProgress } from './ui/stats.js';
+import { onSyncedData, requestSync, startSync } from './sync.js';
 
 const root = document.getElementById('app');
 const tabBar = document.getElementById('tab-bar');
@@ -110,8 +111,30 @@ document.addEventListener('visibilitychange', () => {
   render('/today');
 });
 
+// Sync triggers. None is awaited, and sync does nothing while signed out.
+// The fourth trigger, a few seconds after your own edits, lives in sync.js.
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) requestSync();
+});
+window.addEventListener('online', requestSync);
+window.addEventListener('offline', requestSync);
+
+// Words pulled from another device show up on the tab you're looking at,
+// but never by tearing down a review, an open sheet or a field you're in.
+onSyncedData(async () => {
+  if (!tabs[renderedPath] || document.querySelector('.sheet')) return;
+  if (root.contains(document.activeElement) && document.activeElement.matches('input, textarea, select')) return;
+  const scrollY = window.scrollY;
+  await render(renderedPath);
+  window.scrollTo(0, scrollY);
+});
+
 window.addEventListener('hashchange', route);
-route();
+// Sync starts only once the first screen is up, so it never delays it.
+(async () => {
+  await route();
+  startSync();
+})();
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {

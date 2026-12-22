@@ -1,5 +1,6 @@
 import Dexie from 'https://esm.sh/dexie@4.4.7';
 import { normalise } from './matcher.js';
+import { pickPulledWinners } from './syncmerge.js';
 
 export const db = new Dexie('turkish-trainer');
 
@@ -11,6 +12,19 @@ db.version(1).stores({
 
 function nowIso() {
   return new Date().toISOString();
+}
+
+// Your own edits tell sync to run soon. Rows written by a pull don't
+// (applyPulledRows), or every pull would set off another sync.
+const writeListeners = new Set();
+
+export function onLocalWrite(callback) {
+  writeListeners.add(callback);
+  return () => writeListeners.delete(callback);
+}
+
+function notifyWrite() {
+  writeListeners.forEach(callback => callback());
 }
 
 function newCard(wordId, direction) {
@@ -53,6 +67,7 @@ export async function addWords(entries) {
     await db.words.bulkAdd(words);
     await db.cards.bulkAdd(cards);
   });
+  notifyWrite();
   return words;
 }
 
@@ -69,6 +84,7 @@ export async function updateWord(id, { tr, en, example = '', tags = '' }) {
     tags: tags.trim(),
     updated_at: nowIso()
   });
+  notifyWrite();
 }
 
 // Tombstone, never a real delete — see CLAUDE.md non-negotiable 4. Cascades
@@ -80,6 +96,7 @@ export async function softDeleteWord(id) {
     const cards = await db.cards.where('word_id').equals(id).toArray();
     await Promise.all(cards.map(c => db.cards.update(c.id, { deleted: true, updated_at })));
   });
+  notifyWrite();
 }
 
 export async function listWords() {
@@ -115,8 +132,11 @@ export async function setMetaValue(key, value) {
 
 // scheduler.js returns whole new card objects (never mutates), so a full
 // put — not a partial update — is the natural way to persist its result.
+// The stamp happens here rather than in the scheduler, which stays pure;
+// without it a review would never look newer than the copy on the server.
 export async function saveCard(card) {
-  await db.cards.put(card);
+  await db.cards.put({ ...card, updated_at: nowIso() });
+  notifyWrite();
 }
 
 function firstAlt(field) {
@@ -186,6 +206,7 @@ export async function importNewWord({
       ? db.cards.update(enCard.id, cardProgress(levelEnToTr, dueEnToTr, masteredAtEnToTr))
       : Promise.resolve()
   ]);
+  notifyWrite();
   return word;
 }
 
@@ -209,6 +230,7 @@ export async function overwriteWordWithImportRow(existingId, {
       ? db.cards.update(enCard.id, cardProgress(levelEnToTr, dueEnToTr, masteredAtEnToTr))
       : Promise.resolve()
   ]);
+  notifyWrite();
 }
 
 // A full, permanent wipe — not a tombstone. This is the "start over" escape
@@ -218,6 +240,61 @@ export async function deleteAllData() {
     await db.words.clear();
     await db.cards.clear();
     await db.meta.clear();
+  });
+  notifyWrite();
+}
+
+// --- Sync's side of the database (js/sync.js). ---
+
+export const SYNC_META_KEYS = ['sync_last_push_at', 'sync_pull_cursor', 'sync_last_success_at', 'local_owner_user_id'];
+
+// Every row, tombstones included: a deletion has to sync like any edit.
+export async function allRows(table) {
+  return db[table].toArray();
+}
+
+export async function countLiveWords() {
+  return (await listWords()).length;
+}
+
+export async function deleteMetaKeys(keys) {
+  await db.meta.bulkDelete(keys);
+}
+
+// Rows from the server. The newest-wins decision is the pure one in
+// syncmerge.js; writing happens in one transaction so a concurrent local
+// edit can't slip between the read and the write. Returns how many changed.
+export async function applyPulledRows(table, rows) {
+  if (!rows.length) return 0;
+  return db.transaction('rw', db[table], async () => {
+    const existing = await db[table].bulkGet(rows.map(r => r.id));
+    const localById = new Map(existing.filter(Boolean).map(r => [r.id, r]));
+    const winners = pickPulledWinners(localById, rows);
+    if (winners.length) await db[table].bulkPut(winners);
+    return winners.length;
+  });
+}
+
+// A real delete, not a tombstone, and only ever for words being skipped on
+// a first sign-in because the account already has the same word. They have
+// never been on the server, so a tombstone would only upload a junk row.
+// The owner agreed to this exception to non-negotiable 2.
+export async function hardDeleteWords(wordIds) {
+  if (!wordIds.length) return;
+  await db.transaction('rw', db.words, db.cards, async () => {
+    await db.words.bulkDelete(wordIds);
+    await db.cards.where('word_id').anyOf(wordIds).delete();
+  });
+}
+
+// Switching to a different account on this device: words, cards and sync
+// state go; the backup date and the daily new-card count stay, being
+// about this device rather than the account.
+export async function eraseLocalWordsForAccountSwitch() {
+  await db.transaction('rw', db.words, db.cards, db.meta, async () => {
+    await db.words.clear();
+    await db.cards.clear();
+    await db.meta.bulkDelete(SYNC_META_KEYS);
   });
 }
 

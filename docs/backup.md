@@ -1,17 +1,18 @@
 # backup.md
 
-There is no server, so this is the entire data-safety story for the app: a
-manual CSV export/import, doubling as the bulk-add path for new words. See
-`CLAUDE.md` non-negotiables 4–5 for why this matters more than it would if
-there were a cloud copy.
+A manual CSV export/import, doubling as the bulk-add path for new words.
+Signing in adds a cloud copy through sync (`sync.md`), but sync is optional,
+so for a device that has never signed in this is still the entire
+data-safety story. Even signed in, it's the one copy that survives a mistake
+that has already synced to every device. See `CLAUDE.md` non-negotiables 4–5.
 
 ## 1. Why CSV, why manual
 
-Single device, single user. The failure this protects against is losing the
-phone, wiping the browser, or an iOS storage eviction (`CLAUDE.md` non-negotiable
-4) — not keeping two devices in agreement. A file the owner controls, in a
-format any spreadsheet app can open, is simpler and more inspectable than a
-sync engine, and there is no second device to reconcile with anyway.
+The failure this protects against is losing the phone, wiping the browser,
+or an iOS storage eviction (`CLAUDE.md` non-negotiable 4). Keeping devices in
+agreement is sync's job (`sync.md`), not this file's. A file the owner
+controls, in a format any spreadsheet app can open, needs no account and is
+easy to inspect.
 
 The same file format serves two purposes:
 
@@ -81,7 +82,7 @@ spelling in this dataset.
 
 No conflict resolution beyond skip/overwrite, no merge of partial progress
 between an existing card and an imported one, no scheduled/automatic backups,
-no cloud storage of the file. All of that is sync-engine complexity for a
-problem — multiple devices going out of sync — that does not exist here. If a
-second device is ever added, revisit this file before building anything
-cleverer than "download here, upload there."
+no cloud storage of the file. Keeping several devices in agreement belongs
+to sync (`sync.md`), which works row by row with `updated_at`. A CSV import
+is just a batch of local writes, and those sync like any others when signed
+in.
