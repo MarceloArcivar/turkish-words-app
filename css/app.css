@@ -1435,6 +1435,41 @@ body[data-route='words'] .page-title {
   margin: var(--s-4) 0 var(--s-3);
 }
 
+/* Account: optional sign-in, between the backup actions and Erase. */
+.account-title {
+  margin: var(--s-6) 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.account-panel {
+  margin-top: var(--s-3);
+  padding: var(--s-4);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-input);
+}
+
+.account-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+.account-panel > .field-hint {
+  margin-top: var(--s-2);
+}
+
+.account-who strong {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.account-panel + .data-action {
+  margin-top: var(--s-6);
+}
+
 /* Review. One frame for every kind of entry. Nothing in it may move between
    question and answer (design-spec.md §6): space for whatever an answer adds
    is held from the start, and thicker borders are drawn as inset shadows. */

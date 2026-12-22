@@ -18,6 +18,7 @@ import { firstAlt, escapeHtml, classLabel, formatShortDate, groupCardsByWord } f
 import { ICONS } from './icons.js';
 import { takeMessageHtml } from './nav.js';
 import { wordsToCsv, csvToRows, parseImportRow } from '../backup.js';
+import { renderAccount } from './account.js';
 
 const STALE_BACKUP_DAYS = 14;
 const PAGE_SIZE = 50;
@@ -240,10 +241,9 @@ export async function renderWords(root) {
   await loadWords();
 }
 
-// A quiet section at the bottom: export, import, erase — in increasing
-// order of danger. No cloud copy exists (CLAUDE.md — single device, no
-// server), so this CSV is the only backup there is, and erasing is
-// permanent everywhere it applies, i.e. here.
+// A quiet section at the bottom: export, import, account, erase — in
+// increasing order of danger. Signing in syncs nothing yet, so this CSV is
+// still the only backup there is, and erasing is permanent on this device.
 export async function renderDataPanel(root, { onDataChanged } = {}) {
   root.innerHTML = `
     <section class="data-section">
@@ -267,6 +267,9 @@ export async function renderDataPanel(root, { onDataChanged } = {}) {
           <button type="button" class="btn-quiet" id="import-cancel">Cancel</button>
         </div>
       </div>
+
+      <h3 class="account-title">Account</h3>
+      <div id="account-panel" class="account-panel"></div>
 
       <button type="button" class="data-action data-danger" id="erase-toggle">Erase everything</button>
       <div id="erase-panel" class="danger-panel" hidden>
@@ -440,4 +443,8 @@ export async function renderDataPanel(root, { onDataChanged } = {}) {
   });
 
   await refreshBackupHint();
+
+  // Not awaited: the account block may need to load a library from the
+  // network, and the rest of the panel must never wait on that.
+  renderAccount(root.querySelector('#account-panel'));
 }

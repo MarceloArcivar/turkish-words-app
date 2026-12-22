@@ -1,7 +1,27 @@
 // Bump CACHE_VERSION on every deploy that changes a cached file. That is
 // what forces stale caches out — see CLAUDE.md non-negotiable 3.
-const CACHE_VERSION = 'v18';
+const CACHE_VERSION = 'v19';
 const CACHE_NAME = `vocab-${CACHE_VERSION}`;
+
+// The only cross-origin files ever cached: exact pinned versions on esm.sh
+// (docs/vendor.md). Each entry is the package path; esm.sh serves a stub at
+// that path which imports a build file beneath it, and both are needed.
+const PINNED_LIBRARY_PATHS = ['/dexie@4.4.7', '/@supabase/supabase-js@2.121.0'];
+
+function isPinnedLibrary(url) {
+  return url.hostname === 'esm.sh' && PINNED_LIBRARY_PATHS.some(path => url.pathname === path || url.pathname.startsWith(`${path}/`));
+}
+
+async function pinnedLibrary(request) {
+  const cached = await caches.match(request);
+  if (cached) return cached;
+  const response = await fetch(request);
+  if (response.ok) {
+    const cache = await caches.open(CACHE_NAME);
+    await cache.put(request, response.clone());
+  }
+  return response;
+}
 
 const APP_SHELL = [
   './index.html',
@@ -20,6 +40,8 @@ const APP_SHELL = [
   './js/wordstats.js',
   './js/backup.js',
   './js/listparser.js',
+  './js/config.js',
+  './js/supabase.js',
   './js/ui/format.js',
   './js/ui/icons.js',
   './js/ui/nav.js',
@@ -31,6 +53,7 @@ const APP_SHELL = [
   './js/ui/stats.js',
   './js/ui/sheet.js',
   './js/ui/addsheet.js',
+  './js/ui/account.js',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/apple-touch-icon.png',
@@ -61,6 +84,13 @@ self.addEventListener('activate', event => {
 
 self.addEventListener('fetch', event => {
   const { request } = event;
+  const url = new URL(request.url);
+
+  // Supabase (auth, data) always goes straight to the network and is never
+  // cached: a cached auth or data response would be wrong, and could hold
+  // another moment's session. Not calling respondWith leaves it untouched.
+  if (url.hostname === 'supabase.co' || url.hostname.endsWith('.supabase.co')) return;
+
   if (request.method !== 'GET') return;
 
   // Navigations always resolve to the cached app shell, so a deep link
@@ -70,8 +100,6 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  const url = new URL(request.url);
-
   if (url.origin === self.location.origin) {
     // App shell: cache-first, no network wait — matches the "no spinner"
     // rule in CLAUDE.md.
@@ -79,17 +107,12 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // Cross-origin CDN assets (Dexie from esm.sh). Phase 1's offline
-  // requirement doesn't stop at same-origin files — Dexie is a hard
-  // dependency loaded at runtime, so it has to be cached too or the app breaks offline after its first load. Network
-  // first to pick up updates when online, falling back to cache offline.
-  event.respondWith(
-    fetch(request)
-      .then(response => {
-        const copy = response.clone();
-        caches.open(CACHE_NAME).then(cache => cache.put(request, copy));
-        return response;
-      })
-      .catch(() => caches.match(request))
-  );
+  // Pinned libraries: Dexie is a hard dependency loaded at runtime, so it has
+  // to be cached or the app breaks offline after its first load. An exact
+  // version never changes, so cache-first is safe and needs no network.
+  if (isPinnedLibrary(url)) {
+    event.respondWith(pinnedLibrary(request));
+  }
+
+  // Any other cross-origin request: left to the browser, never cached.
 });

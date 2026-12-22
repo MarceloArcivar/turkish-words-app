@@ -1,4 +1,4 @@
-import Dexie from 'https://esm.sh/dexie@4';
+import Dexie from 'https://esm.sh/dexie@4.4.7';
 import { normalise } from './matcher.js';
 
 export const db = new Dexie('turkish-trainer');

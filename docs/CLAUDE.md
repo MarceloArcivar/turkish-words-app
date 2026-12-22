@@ -6,9 +6,10 @@ Read this before writing any code. It governs everything.
 
 A personal Turkish vocabulary trainer using the Leitner spaced-repetition
 system. Single user, single device. Runs as an installable PWA. Works fully
-offline — there is no server and no account.
+offline and fully signed out. An **optional** Supabase backend exists for
+signing in. Syncing words to it is planned but not built yet.
 
-Data lives only in the browser's local storage on that one device. Backup and
+Data lives in the browser's local storage on that one device. Backup and
 bulk word entry both go through the same mechanism: exporting and importing a
 CSV file by hand. See `backup.md`.
 
@@ -20,8 +21,12 @@ CSV file by hand. See `backup.md`.
 - **Dexie** for local storage (wrapper over IndexedDB).
 - No CSS framework. Hand-written CSS with custom properties.
 - No state management library.
-- No backend, no database service, no auth provider. There is nothing to sign
-  up for and nothing to configure outside this repo.
+- **@supabase/supabase-js** for the optional backend (sign-in, and later sync).
+  The project, its tables and Row Level Security are set up outside this repo
+  and are not changed from here.
+- Third-party libraries are ES modules from esm.sh, **pinned to an exact
+  version**, never a range. They are listed in `docs/vendor.md`.
+- No other backend, database service or auth provider.
 
 If a task seems to need a dependency, stop and ask rather than adding one.
 
@@ -31,14 +36,24 @@ If a task seems to need a dependency, stop and ask rather than adding one.
 
     UI  ->  Dexie (local, in the browser)
 
-Every read and every write goes straight to Dexie. There is no second system
-to reconcile with, so there is no path where a button press waits on a
-network response.
+Every read and every write goes straight to Dexie. No path exists where a
+button press in Today, Review, Words or Progress waits on a network response.
+
+The Supabase backend sits *beside* Dexie, never between the UI and its data:
+
+    UI  ->  Dexie
+            js/supabase.js  ->  Supabase   (optional; the only file that talks to it)
 
 This means:
-- The app is fully usable offline, always — that is the only mode it has.
+- **`js/supabase.js` is the only file that may talk to Supabase.** Nothing
+  else imports the library or calls the Supabase URL.
+- The app is fully usable offline and signed out, always. When Supabase is
+  unreachable, or its library can't load, only the account block in the data
+  panel is affected. That is why `js/supabase.js` loads the library with a
+  lazy `import()`.
 - No spinner ever appears between answering a question and seeing the result.
-- There is nothing that can go down, rate-limit, or need a service status page.
+- The service worker never caches `*.supabase.co`. Apart from the pinned
+  libraries, it caches nothing cross-origin.
 
 ## Non-negotiables
 
@@ -55,11 +70,16 @@ This means:
    script-writable storage after roughly seven days without a visit for sites
    that are not installed, which would wipe the local database. This is the
    single most important thing standing between the owner and data loss, given
-   there is no cloud copy.
-5. **Encourage regular backups.** Since there is no sync and no server copy,
+   there is no cloud copy yet.
+5. **Encourage regular backups.** Since there is no sync yet and no server copy,
    the CSV export in `backup.md` is the only thing standing between "lost
    phone" and "lost vocabulary." The app should make it easy and occasionally
    suggest it, without being naggy about it.
+6. **Never put the Supabase secret key or the database password anywhere in
+   the repo**: not in code, config, docs, tests or commit messages. The app
+   uses only the project URL and the *publishable* key, which are public by
+   design and live in `js/config.js`. Row Level Security on the server decides
+   what a signed-in user can see.
 
 ## File layout
 
@@ -76,9 +96,13 @@ This means:
       matcher.js        answer normalisation + comparison — pure functions
       motion.js         movement between screens, reduced-motion check
       wordstats.js      word-level counts for the tabs — pure functions
+      config.js         Supabase URL + publishable key (public by design)
+      supabase.js       the ONLY file that talks to Supabase: sign-in, sign-out,
+                        session, connection test
       ui/
         today.js         Today tab
         words.js         Words tab, backup/import panel
+        account.js       sign-in block inside the data panel
         stats.js         Progress tab
         sheet.js         the bottom sheet: open, close, swipe
         addsheet.js      Add and Edit word, inside the sheet
