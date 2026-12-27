@@ -1,6 +1,6 @@
 import { changeScreen, kindOfChange } from './motion.js';
 import { todayString } from './scheduler.js';
-import { openAddSheet } from './ui/addsheet.js';
+import { openClassListSheet, openNewWordSheet } from './ui/addsheet.js';
 import { leaveMessage, setStatusBarColor } from './ui/nav.js';
 import { renderToday } from './ui/today.js';
 import { renderSession, renderPractice } from './ui/review.js';
@@ -10,6 +10,7 @@ import { onSyncedData, requestSync, startSync } from './sync.js';
 
 const root = document.getElementById('app');
 const tabBar = document.getElementById('tab-bar');
+const addWordButton = document.getElementById('add-word');
 
 // Session and practice are deliberately full-page and free of navigation
 // (design-spec.md §6), so only the tabs show the tab bar.
@@ -24,10 +25,10 @@ const pages = {
   '/practice': renderPractice
 };
 
-// Not screens: these open the Add sheet over a tab.
+// Not screens: these open a sheet over a tab.
 const sheetModes = {
-  '/add': 'word',
-  '/paste': 'paste'
+  '/add': openNewWord,
+  '/paste': openClassList
 };
 
 let renderedDay = '';
@@ -44,6 +45,7 @@ function showChrome(path) {
   const isTab = Boolean(tabs[path]);
   if (isTab) currentTab = path;
   tabBar.hidden = !isTab;
+  addWordButton.hidden = path !== '/today';
   document.body.dataset.route = path.slice(1);
   document.body.classList.toggle('has-tab-bar', isTab);
   tabBar.querySelectorAll('[data-tab]').forEach(link => {
@@ -69,12 +71,20 @@ async function render(path) {
   await (tabs[path] || pages[path])(view);
 }
 
-async function openAdd(mode) {
-  await openAddSheet({
-    mode,
+async function openClassList() {
+  await openClassListSheet({
     onSaved: message => {
       leaveMessage(message);
       render(currentTab);
+    }
+  });
+}
+
+function openNewWord() {
+  openNewWordSheet({
+    onClose: added => {
+      // A route change closes the sheet too, and draws its own screen.
+      if (added > 0 && location.hash === `#${currentTab}`) render(currentTab);
     }
   });
 }
@@ -99,10 +109,12 @@ async function route() {
   // undo. replaceState does not fire hashchange.
   history.replaceState(null, '', `#${currentTab}`);
   if (renderedPath !== currentTab) await render(currentTab);
-  await openAdd(sheetModes[path]);
+  await sheetModes[path]();
 }
 
-document.getElementById('tab-add').addEventListener('click', () => openAdd('paste'));
+document.getElementById('tab-class-list').addEventListener('click', openClassList);
+// Called straight from the tap, so the Turkish field gets the keyboard.
+addWordButton.addEventListener('click', openNewWord);
 
 // An installed app stays in memory overnight; without this it would reopen
 // on yesterday's date and counts.

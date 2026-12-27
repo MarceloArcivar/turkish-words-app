@@ -1,15 +1,10 @@
 import { addWord, listWords, updateWord } from '../db.js';
 import { normalise } from '../matcher.js';
-import { firstAlt, escapeHtml } from './format.js';
+import { firstAlt } from './format.js';
 import { renderPastePane } from './paste.js';
 import { openSheet } from './sheet.js';
 
 const FIELDS = ['tr', 'en', 'example', 'tags'];
-const EMPTY_WORD = { tr: '', en: '', example: '', tags: '' };
-
-// A swipe or a tap on the background closes the sheet too easily to cost
-// anyone their typing, so an unsaved word waits here for the next opening.
-let wordDraft = { ...EMPTY_WORD };
 
 function fieldHtml(id, label, hint = '') {
   return `
@@ -20,7 +15,7 @@ function fieldHtml(id, label, hint = '') {
     </label>`;
 }
 
-// The add and the edit form. onInput hears every change; onSave receives the
+// The edit form. onInput hears every change; onSave receives the
 // trimmed values and does the writing.
 function renderWordForm(root, { values, saveLabel, ignoreId, onInput, onSave }) {
   root.innerHTML = `
@@ -83,46 +78,138 @@ function renderWordForm(root, { values, saveLabel, ignoreId, onInput, onSave }) 
   refresh();
 }
 
-// mode: 'paste' or 'word'. onSaved receives the line to show on the tab.
-export async function openAddSheet({ mode = 'paste', onSaved }) {
-  const { content, close } = openSheet({ title: 'Add words' });
+// How long "Added kedi" stays before the line clears for the next word.
+const STATUS_MS = 2500;
 
-  function saved(message) {
-    close();
-    onSaved(message);
-  }
+// A swipe or a tap on the background closes the sheet too easily to cost
+// anyone their typing, so an unsaved word waits here for the next opening.
+let quickDraft = { tr: '', en: '' };
 
+async function wordKeys() {
+  return new Set((await listWords()).map(w => normalise(firstAlt(w.tr))));
+}
+
+/**
+ * The "+" on Today: Turkish and English only, and it stays open for the next
+ * word. Must be called inside the tap: iOS raises the keyboard only for a
+ * focus() that happens in the tap itself, not after an await or animation.
+ * @param onClose receives how many words were added while it was open
+ */
+export function openNewWordSheet({ onClose }) {
+  let added = 0;
+  const { content } = openSheet({ title: 'New word', onClose: () => onClose(added) });
   content.innerHTML = `
-    <div class="segments" role="group" aria-label="How to add">
-      <button type="button" class="segment" data-mode="paste">Paste a list</button>
-      <button type="button" class="segment" data-mode="word">One word</button>
-    </div>
-    <div class="sheet-body" data-pane="paste"></div>
-    <div class="sheet-body" data-pane="word"></div>`;
+    <div class="sheet-body">
+      <form class="sheet-pane" novalidate>
+        <div class="sheet-scroll">
+          <label class="field">
+            <span class="field-label">Turkish</span>
+            <input id="f-tr" type="text" lang="tr" enterkeyhint="next" autofocus autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+          </label>
+          <label class="field">
+            <span class="field-label">English</span>
+            <input id="f-en" type="text" enterkeyhint="done" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+            <span class="field-hint">More than one accepted answer? Separate them with | and put the main one first.</span>
+          </label>
+        </div>
+        <div class="sheet-foot">
+          <p class="quick-status" data-status role="status"></p>
+          <button type="submit" class="btn-main">Add word</button>
+        </div>
+      </form>
+    </div>`;
 
-  // Both panes stay in place and only one shows, so switching loses nothing.
-  function show(next) {
-    content.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === next)));
-    content.querySelectorAll('[data-pane]').forEach(p => {
-      p.hidden = p.dataset.pane !== next;
-    });
+  const form = content.querySelector('form');
+  const saveBtn = content.querySelector('.btn-main');
+  const status = content.querySelector('[data-status]');
+  const tr = content.querySelector('#f-tr');
+  const en = content.querySelector('#f-en');
+  tr.value = quickDraft.tr;
+  en.value = quickDraft.en;
+  tr.focus();
+
+  // Loaded once, so the duplicate check needs no wait between two words.
+  const keysReady = wordKeys();
+  let statusTimer = 0;
+
+  function say(message, warning = false) {
+    clearTimeout(statusTimer);
+    status.textContent = message;
+    status.classList.toggle('warning-text', warning);
+    if (!warning) statusTimer = setTimeout(() => { status.textContent = ''; }, STATUS_MS);
   }
-  content.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => show(b.dataset.mode)));
-  show(mode);
 
-  renderWordForm(content.querySelector('[data-pane="word"]'), {
-    values: wordDraft,
-    saveLabel: 'Add word',
-    onInput: values => {
-      wordDraft = values;
-    },
-    onSave: async entry => {
+  function refresh() {
+    saveBtn.disabled = !tr.value.trim() || !en.value.trim();
+    quickDraft = { tr: tr.value, en: en.value };
+  }
+
+  async function save() {
+    const entry = { tr: tr.value.trim(), en: en.value.trim() };
+    // Every focus here happens before the first await, still inside the tap
+    // or keypress, so the keyboard never drops between words.
+    if (!entry.tr) return tr.focus();
+    if (!entry.en) return en.focus();
+    tr.focus();
+
+    const keys = await keysReady;
+    const key = normalise(firstAlt(entry.tr));
+    if (keys.has(key)) {
+      say(`${firstAlt(entry.tr)} is already in your words`, true);
+      tr.select();
+      return;
+    }
+    // Claimed before the write, so a double tap cannot add it twice.
+    keys.add(key);
+    tr.value = '';
+    en.value = '';
+    refresh();
+    try {
       await addWord(entry);
-      wordDraft = { ...EMPTY_WORD };
-      saved(`Added ${escapeHtml(firstAlt(entry.tr))}`);
+      added += 1;
+      say(`Added ${firstAlt(entry.tr)}`);
+    } catch {
+      keys.delete(key);
+      if (!tr.value && !en.value) {
+        tr.value = entry.tr;
+        en.value = entry.en;
+        refresh();
+      }
+      say('The word could not be saved. Try again.', true);
+    }
+  }
+
+  form.addEventListener('input', refresh);
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    save();
+  });
+  // Handled here rather than by submitting the form: with a field empty the
+  // button is disabled, and a disabled button blocks Return altogether.
+  tr.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || e.isComposing) return;
+    e.preventDefault();
+    en.focus();
+  });
+  en.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || e.isComposing) return;
+    e.preventDefault();
+    save();
+  });
+  refresh();
+}
+
+// The Class list tab: straight into the paste loader. onSaved receives the
+// line to show on the tab.
+export async function openClassListSheet({ onSaved }) {
+  const { content, close } = openSheet({ title: 'Class list' });
+  content.innerHTML = '<div class="sheet-body"></div>';
+  await renderPastePane(content.firstElementChild, {
+    onSaved: message => {
+      close();
+      onSaved(message);
     }
   });
-  await renderPastePane(content.querySelector('[data-pane="paste"]'), { onSaved: saved });
 }
 
 export function openEditSheet(word, { onSaved }) {

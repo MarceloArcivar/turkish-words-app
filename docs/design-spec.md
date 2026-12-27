@@ -30,7 +30,7 @@ and is superseded.
 | `review.png` | A correct multiple-choice answer: card with cobalt band, options, Next |
 | `words.png` | Title, search, filter chips, words grouped by class |
 | `progress.png` | Mastered total, a bar per box, classes |
-| `add-sheet.png` | The Add sheet with a pasted list |
+| `add-sheet.png` | The Class list sheet with a pasted list (its *Paste a list / One word* switch is gone; see 7a) |
 
 Known difference: the mastered tile in `today.png` puts white text on
 `--turquoise`, so use `--turq-deep`.
@@ -296,14 +296,32 @@ Search filters as you type, matching both fields and ignoring diacritics,
 using the same `normalise()` as the matcher, so searching `gormek` finds
 `görmek`.
 
-## 7a. Add sheet
+## 7a. Adding words
 
-Add is a bottom sheet over the current tab, not a page: `--paper`, `--r-sheet`
+Two ways in, each with one job.
+
+**The "+" on Today** adds one word. A round button, 56×56, `--cobalt` with a
+white plus and the label *Add a word*, sits bottom-right, `--s-4` above the
+tab bar and clear of the safe area. It shows on Today only. Today's bottom
+padding leaves room for it, so it never covers the last row. It opens the
+*New word* sheet: Turkish and English, nothing else. The cursor is in Turkish
+with the keyboard up from the tap itself. Return in Turkish moves to English;
+Return in English adds the word. The sheet then says *Added kedi* above the
+button for a moment, empties both fields and puts the cursor back in Turkish,
+and stays open for the next word. A Turkish word already in the list is not
+added again: the sheet says *kedi is already in your words*, in `--bole`, and
+keeps what was typed. When the sheet closes, the tab underneath shows the new
+words.
+
+**The Class list tab** (clipboard icon) loads a pasted class list. It opens the
+*Class list* sheet straight into the paste loader.
+
+Both are bottom sheets over the current tab, not pages: `--paper`, `--r-sheet`
 on top, a grabber, the title and a close button. Background and status bar dim
-together. A segmented control switches *Paste a list* and *One word*. Editing a
-word uses the same sheet without the control.
+together. Editing a word uses the same sheet with all four fields: Turkish,
+English, example and tags.
 
-It closes with the button, a tap on the dimmed background, a swipe down or
+A sheet closes with the button, a tap on the dimmed background, a swipe down or
 Escape. Because that is easy to do by accident, unsaved typing is kept for the
 next opening, and an edit with changes asks before discarding them.
 
@@ -312,7 +330,8 @@ Every pair has a tick box and can be edited in place. Duplicates start unticked
 and say *already in*. The small swap icon turns one pair around; *Swap all*
 turns them all. Lines that could not be read are listed, never dropped quietly.
 
-After saving, the sheet closes and the tab underneath says what was added.
+After saving a class list, the sheet closes and the tab underneath says what
+was added.
 
 ## 7b. Progress
 
@@ -364,7 +383,7 @@ decorates.
 | Tab switch | Cross-fade, 180ms |
 | Going deeper (Today → Practice) | New screen slides in from the right, 280ms. Closing, finishing or going back reverses it, for every review |
 | Start review | The cobalt Today header grows into the review screen, 320ms: both share one `view-transition-name`, and the area between them is cobalt, so no text stretches; `cubic-bezier(0.2, 0.8, 0.2, 1)` |
-| Sheet opens (Add) | Slides up, 360ms, `cubic-bezier(0.3, 1.25, 0.4, 1)`; background dims to `rgba(14,45,92,0.55)` |
+| Sheet opens (New word, Class list, Edit) | Slides up, 360ms, `cubic-bezier(0.3, 1.25, 0.4, 1)`; background dims to `rgba(14,45,92,0.55)` |
 | Sheet closes | Slides down, 220ms, ease-in |
 | Answer | The chosen option's border and the answer ground change colour in 150–200ms; the tick draws itself from left to right in 220ms |
 | Leitner fill, right | Slides to the next slot, 220ms |

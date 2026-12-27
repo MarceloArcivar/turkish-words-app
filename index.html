@@ -19,6 +19,9 @@
 </head>
 <body>
   <div id="app"></div>
+  <button type="button" id="add-word" class="add-word" aria-label="Add a word" hidden>
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>
+  </button>
   <nav id="tab-bar" class="tab-bar" aria-label="Main" hidden>
     <div class="tab-bar-inner">
       <a class="tab" href="#/today" data-tab="/today">
@@ -29,9 +32,9 @@
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
         Words
       </a>
-      <button type="button" class="tab" id="tab-add">
-        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4v16M4 12h16"/></svg>
-        Add
+      <button type="button" class="tab" id="tab-class-list">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="5.5" y="5" width="13" height="16" rx="2.5"/><path d="M9 3h6v4H9zM9 12h6M9 16h6"/></svg>
+        Class list
       </button>
       <a class="tab" href="#/progress" data-tab="/progress">
         <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 20.5h18M7 20V11M12 20V4M17 20v-6"/></svg>

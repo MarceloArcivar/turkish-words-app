@@ -185,7 +185,50 @@ body {
    column that #app gives every other screen. */
 body[data-route='today'] #app {
   max-width: none;
-  padding: 0 0 calc(var(--tab-bar-height) + env(safe-area-inset-bottom) + var(--s-5));
+  padding: 0 0 calc(var(--tab-bar-height) + env(safe-area-inset-bottom) + var(--add-word-size) + var(--s-4) * 2);
+}
+
+/* The round "+" on Today. Today's bottom padding above leaves room for it,
+   so the last row can always scroll clear. */
+body {
+  --add-word-size: 56px;
+}
+
+.add-word {
+  position: fixed;
+  right: max(var(--s-5), env(safe-area-inset-right));
+  bottom: calc(var(--tab-bar-height) + env(safe-area-inset-bottom) + var(--s-4));
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: var(--add-word-size);
+  height: var(--add-word-size);
+  padding: 0;
+  color: var(--surface);
+  background: var(--cobalt);
+  border: none;
+  border-radius: var(--r-pill);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.add-word[hidden] {
+  display: none;
+}
+
+.add-word .icon {
+  width: 26px;
+  height: 26px;
+  stroke-width: 2.25;
+}
+
+.add-word:active {
+  background: var(--cobalt-2);
+}
+
+.add-word:focus-visible {
+  outline: 2px solid var(--cobalt);
+  outline-offset: 3px;
 }
 
 .home-header {
@@ -513,7 +556,6 @@ body[data-route='today'] #app {
 .btn-quiet:focus-visible,
 .btn-danger:focus-visible,
 .chip:focus-visible,
-.segment:focus-visible,
 .sheet-close:focus-visible,
 .paste-swap:focus-visible,
 .box-bar:focus-visible,
@@ -969,34 +1011,6 @@ body[data-route='words'] .page-title {
   min-height: 0;
 }
 
-.segments {
-  display: flex;
-  flex-shrink: 0;
-  margin: 0 20px var(--s-2);
-  padding: 3px;
-  background: var(--line-soft);
-  border-radius: var(--r-tile);
-}
-
-.segment {
-  flex: 1;
-  min-height: 38px;
-  font-family: inherit;
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--ink-soft);
-  background: none;
-  border: none;
-  border-radius: 10px;
-  cursor: pointer;
-}
-
-.segment[aria-pressed='true'] {
-  font-weight: 600;
-  color: var(--ink);
-  background: var(--surface);
-}
-
 .sheet-scroll {
   flex: 1;
   display: flex;
@@ -1017,6 +1031,22 @@ body[data-route='words'] .page-title {
   gap: var(--s-2);
   flex-shrink: 0;
   padding: var(--s-3) 20px calc(env(safe-area-inset-bottom) + var(--s-4));
+}
+
+/* "Added kedi" in the New word sheet. Its line is kept even when empty, so
+   the button never jumps as messages come and go. */
+.quick-status {
+  min-height: 20px;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
+  color: var(--turq-deep);
+  text-align: center;
+}
+
+.quick-status.warning-text {
+  color: var(--bole);
 }
 
 /* Paste a list. 13px shows more of the list, but iOS zooms into a focused

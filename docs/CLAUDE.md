@@ -119,8 +119,8 @@ This means:
         account.js       sign-in, sync status and sync questions, in the data panel
         stats.js         Progress tab
         sheet.js         the bottom sheet: open, close, swipe
-        addsheet.js      Add and Edit word, inside the sheet
-        paste.js         paste-a-list pane of the Add sheet
+        addsheet.js      New word (the "+") and Edit word, inside the sheet
+        paste.js         paste-a-list pane of the Class list sheet
         review.js        review and practice
         nav.js, icons.js, pattern.js, format.js   shared helpers
       app.js            router + bootstrap

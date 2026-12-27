@@ -115,9 +115,10 @@ function enableSwipe(panel, requestClose) {
  * Opens a bottom sheet over the current screen.
  * @param title heading text
  * @param canClose called when the user tries to dismiss it; false keeps it open
+ * @param onClose called once it has closed, however that happened
  * @returns { content, close } `close` skips canClose, for use after saving
  */
-export function openSheet({ title, canClose = () => true }) {
+export function openSheet({ title, canClose = () => true, onClose = () => {} }) {
   closeCurrent?.();
 
   const dialog = document.createElement('dialog');
@@ -153,6 +154,7 @@ export function openSheet({ title, canClose = () => true }) {
     dialog.inert = true;
     dialog.classList.add('sheet-closing');
     setTimeout(() => dialog.remove(), reducedMotion() ? 0 : CLOSE_MS);
+    onClose();
   }
 
   function requestClose() {
