@@ -152,6 +152,8 @@ The `meta` table never syncs:
 |---|---|
 | `new_introduced_today` | The daily new-card cap counts per device. Studying on two devices on the same day can start up to twice the cap. |
 | `last_backup_at` | A CSV backup is a file on this device. |
+| `review_streak` | The Progress streak. Studying only on another device doesn't extend it here. |
+| `last_intro_day`, `last_progress_intro_day` | Opening motion, once a day per screen. |
 | `sync_last_push_at`, `sync_pull_cursor`, `sync_last_success_at`, `local_owner_user_id` | Sync's own bookkeeping. |
 
 The CSV export is still the backup that needs no account (`backup.md`).

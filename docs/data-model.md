@@ -66,6 +66,8 @@ Unique constraint on `(word_id, direction)`, enforced in application code —
 |---|---|
 | `new_introduced_today` | `YYYY-MM-DD:count`, caps daily new cards. Per device |
 | `last_backup_at` | When a CSV was last exported from this device |
+| `review_streak` | `YYYY-MM-DD:count`, the last day studied and the run of days. Per device |
+| `last_intro_day`, `last_progress_intro_day` | The day Today / Progress last played their opening motion |
 | `local_owner_user_id` | The account this device's words belong to. Absent until the first sign-in |
 | `sync_last_push_at` | When the last fully successful push started |
 | `sync_pull_cursor` | Newest server `synced_at` pulled, as the server wrote it |

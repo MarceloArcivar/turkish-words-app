@@ -1,4 +1,4 @@
-import { listCards, listWords, getMeta, saveCard, bumpIntroducedToday } from '../db.js';
+import { listCards, listWords, getMeta, saveCard, bumpIntroducedToday, recordStudyDay } from '../db.js';
 import {
   applyReview,
   introduce,
@@ -278,6 +278,7 @@ async function runQueue(root, queue, words, today, opts) {
         const updated = introduce(entry.card, today);
         await saveCard(updated);
         await bumpIntroducedToday(today);
+        await recordStudyDay(today);
         next();
       },
       { once: true }
@@ -328,7 +329,10 @@ async function runQueue(root, queue, words, today, opts) {
       await saveCard(preview);
     } else {
       preview = applyReview(entry.card, wasCorrect, today);
-      if (entry.scheduled) await saveCard(preview);
+      if (entry.scheduled) {
+        await saveCard(preview);
+        await recordStudyDay(today);
+      }
     }
     entry.card = preview;
     if (!shell.isConnected) return null;

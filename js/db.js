@@ -1,6 +1,7 @@
 import Dexie from 'https://esm.sh/dexie@4.4.7';
 import { normalise } from './matcher.js';
 import { pickPulledWinners } from './syncmerge.js';
+import { bumpStreak } from './wordstats.js';
 
 export const db = new Dexie('turkish-trainer');
 
@@ -296,6 +297,14 @@ export async function eraseLocalWordsForAccountSwitch() {
     await db.cards.clear();
     await db.meta.bulkDelete(SYNC_META_KEYS);
   });
+}
+
+// The day streak on Progress. Meta never syncs, so each device keeps its own.
+// Written once a day at most: later answers leave the value as it is.
+export async function recordStudyDay(today) {
+  const meta = await getMeta();
+  const next = bumpStreak(meta.review_streak, today);
+  if (next !== meta.review_streak) await setMetaValue('review_streak', next);
 }
 
 export async function bumpIntroducedToday(today) {

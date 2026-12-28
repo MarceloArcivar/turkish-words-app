@@ -49,3 +49,13 @@ export function formatTurkishDate(dateStr) {
   const weekday = date.toLocaleDateString('tr', { weekday: 'long' });
   return `${weekday} · ${date.toLocaleDateString('tr', { day: 'numeric', month: 'long' })}`;
 }
+
+// "Mon"
+export function formatWeekday(dateStr) {
+  return localDate(dateStr).toLocaleDateString('en-GB', { weekday: 'short' });
+}
+
+// "Monday 28 December"
+export function formatLongDate(dateStr) {
+  return localDate(dateStr).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+}

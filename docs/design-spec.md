@@ -29,7 +29,7 @@ and is superseded.
 | `today.png` | Cobalt header with the count and Start review, the box as six tiles, a short list, tab bar |
 | `review.png` | A correct multiple-choice answer: card with cobalt band, options, Next |
 | `words.png` | Title, search, filter chips, words grouped by class |
-| `progress.png` | Mastered total, a bar per box, classes |
+| `progress-v2.png` | This week's reviews, your words in one bar, classes. Replaces `progress.png`, which shows the old tab |
 | `add-sheet.png` | The Class list sheet with a pasted list (its *Paste a list / One word* switch is gone; see 7a) |
 
 Known difference: the mastered tile in `today.png` puts white text on
@@ -98,9 +98,10 @@ Known difference: the mastered tile in `today.png` puts white text on
 
 **Boxes.** Boxes 1–5 run from `--cobalt` to `--cobalt-5`, strongest first,
 because box 1 is where the work is. Text is white on boxes 1–2 and `--ink` on
-boxes 3–5. Mastered is `--turq-deep` with white text. The bars on Progress use
-`--bar-3` to `--bar-5` instead of the palest three, which would be invisible
-on the grey track.
+boxes 3–5. Mastered is `--turq-deep` with white text. On Progress, "known"
+(boxes 3–5) and the days ahead in the week use `--bar-3`, because the palest
+cobalts would vanish on a grey track or a cobalt ground. `--bar-4` and
+`--bar-5` are currently unused.
 
 **Contrast.** Text meets 4.5:1. `--turquoise` does not, either as text or
 under white text, so it is only for fills, borders and marks. Turquoise text
@@ -167,8 +168,8 @@ during review.
 - Slot 5 filled means one more correct answer masters the word.
 
 It replaces any need for percentages, XP or level numbers during review. The
-same box appears on Today as tiles, on Progress as bars, and in Words as small
-dots.
+same box appears on Today as tiles and in Words as small dots. Progress
+folds it into one bar (§7b).
 
 Slots 1–2 are answered by multiple choice and slots 3–5 by typing
 (`BUILD-SPEC.md` §5). **Do not mark the difficulty change on the box.** The
@@ -335,14 +336,60 @@ was added.
 
 ## 7b. Progress
 
-- A `--turq-deep` card: the number mastered (Outfit 56) and *+9 in December*.
-  The month counts words, not cards, from the first direction mastered, and is
-  left out when it is zero.
-- *Box by box*: a bar per box, measured against the fullest one. Tapping a bar
-  opens Words filtered to that box.
-- *Your classes*: one row per class with a strip of marks, one per word,
-  `--turquoise` when mastered, at most 16 to a line.
-- *Your data*: export, import and erase, quietly at the bottom.
+The tab answers *what's coming this week?* first, then *how far am I?* It
+doesn't repeat the box from Today. Top to bottom:
+
+- **This week's reviews.** A `--cobalt` card (`--r-card`).
+  - *This week's reviews* in `--on-cobalt-soft`, with *N-day streak* on the
+    right once the streak is 2 or more.
+  - The cards due today in Outfit 56, overdue included: the same number as
+    Today's *N to review*. Then *today*.
+  - Seven bars, today and the next six days, labelled *Mon*, *Tue*… with the
+    count above each.
+    - Today's bar is `--surface` and its label is bold. The others are
+      `--bar-3`.
+    - Heights are relative to the fullest of the seven, and never below a 6px
+      sliver.
+  - *Review today's N →* starts a review like Today's button. The review
+    screen slides in, because the growing header is Today's alone. When
+    nothing is due, the button gives way to a quiet *All done for today*.
+- **One line under the card,** from `reviewHint()`:
+  - *Today is your heaviest day.* when no day ahead has more.
+  - *Once it's under 10, new words start coming in again: N are waiting.*
+    when at least `DEFAULTS.reviewTarget` cards are due.
+  - *New words join your next review: N are waiting.* when fewer are due.
+  - Nothing about new words when none are waiting.
+- **Your N words.** A white card.
+  - *N started* on the right.
+  - One bar across every word: mastered `--turq-deep`, known (boxes 3–5)
+    `--bar-3`, learning (boxes 1–2) `--cobalt`, and the grey track for words
+    not met yet. Empty groups take no space.
+  - *Learning 49 · Known 0 · Mastered 0 · Not met yet 393*, where a number
+    never wraps away from its label.
+  - Under a hairline, a flag and the milestone:
+    - *First mastered word: late February* until a word is mastered. This is
+      the earliest date any card could get there if every answer were right,
+      shown as early, mid or late in the month. The exact date is in the
+      accessible label.
+    - After that, *N mastered · +M in December*. The *+M* part is left out
+      when M is 0.
+- **Keep slipping.** Only shown when words are slipping: up to five rows of
+  Turkish and English. *See all* opens Words on the Slipping filter.
+- **Your classes,** newest first.
+  - *+42 words in December* underneath the title, left out when it is zero.
+  - 56px rows divided by hairlines: *Class · 18 Dec* in bold, then
+    *14 words · 9 started*. On the right, a short thin bar (started out of
+    total, `--cobalt` on the track) and the percentage.
+  - The three newest are shown. *Show all* opens the rest in place.
+  - Tapping a row opens Words on that class.
+- **Your data:** account, sync, export, import and erase, quietly at the
+  bottom.
+
+The streak counts days with at least one scheduled answer or a new word met.
+Practice doesn't count. Like all of `meta`, it is kept per device.
+
+On the first open of the day, the sections rise in 14px, 60ms apart, as on
+Today.
 
 ## 8. Copy
 
@@ -390,6 +437,7 @@ decorates.
 | Leitner fill, wrong | Falls to slot 1, 320ms, slower on purpose |
 | Next card | The card and its options slide in from the right, 280ms. The top row, the main button and the typing input stay still |
 | Today, first open of the day | Sections fade up 14px, about 60ms apart; box tiles pop in, 30ms apart. Once per day only |
+| Progress, first open of the day | Sections fade up 14px, 60ms apart. Once per day only |
 | Mastered | Tiles fill the screen in a wave from the centre, about 45ms per tile of distance, 420ms each; the word card pops in at 700ms |
 
 Start review from the Today header uses the growing header in place of the

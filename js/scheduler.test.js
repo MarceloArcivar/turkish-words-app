@@ -10,6 +10,8 @@ import {
   dueCounts,
   levelDistribution,
   dueForecast,
+  weekForecast,
+  earliestMastery,
   masteredThisMonth,
   buildPracticeQueue,
   recordPracticeResult,
@@ -363,4 +365,54 @@ test('recordPracticeResult does not mutate its input', () => {
   const frozen = JSON.stringify(c);
   recordPracticeResult(c, true);
   assert.equal(JSON.stringify(c), frozen);
+});
+
+// --- weekForecast / earliestMastery ------------------------------------------
+
+test('weekForecast counts overdue cards as due today, then six days ahead', () => {
+  const cards = [
+    card({ id: 'a', level: 2, due_at: '2026-12-20' }),
+    card({ id: 'b', level: 3, due_at: '2026-12-28' }),
+    card({ id: 'c', level: 1, due_at: '2026-12-29' }),
+    card({ id: 'd', level: 4, due_at: '2027-01-03' }),
+    card({ id: 'e', level: 4, due_at: '2027-01-04' }),
+    card({ id: 'f', level: 0, due_at: null }),
+    card({ id: 'g', level: 2, due_at: '2026-12-20', deleted: true })
+  ];
+  const week = weekForecast(cards, '2026-12-28');
+  assert.deepEqual(week.map(d => d.date), [
+    '2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03'
+  ]);
+  assert.deepEqual(week.map(d => d.count), [2, 1, 0, 0, 0, 0, 1]);
+  assert.equal(week[0].count, dueCounts(cards, '2026-12-28', {}).due);
+});
+
+test('earliestMastery adds the remaining intervals from the later of due date and today', () => {
+  const today = '2026-12-28';
+  // Level 5 masters on its next correct answer.
+  assert.equal(earliestMastery([card({ level: 5, due_at: '2027-01-10' })], today), '2027-01-10');
+  // Overdue: counted from today, not from the past due date.
+  assert.equal(earliestMastery([card({ level: 5, due_at: '2026-12-01' })], today), today);
+  // Level 4: one more step of 35 days.
+  assert.equal(earliestMastery([card({ level: 4, due_at: today })], today), '2027-02-01');
+  // Level 1: 3 + 7 + 16 + 35 = 61 days.
+  assert.equal(earliestMastery([card({ level: 1, due_at: '2026-12-29' })], today), '2027-02-28');
+});
+
+test('earliestMastery treats a card not met yet as introduced today', () => {
+  assert.equal(earliestMastery([card({ level: 0, due_at: null })], '2026-12-28'), '2027-02-28');
+});
+
+test('earliestMastery picks the soonest card and ignores mastered, retired and deleted ones', () => {
+  const cards = [
+    card({ id: 'a', level: 1, due_at: '2026-12-29' }),
+    card({ id: 'b', level: 3, due_at: '2027-01-02' }),
+    card({ id: 'c', level: 5, due_at: '2026-12-30', deleted: true }),
+    card({ id: 'd', level: 6, due_at: '2027-06-01' }),
+    card({ id: 'e', level: 7, due_at: null })
+  ];
+  // Level 3 due 2 Jan: + 16 + 35 = 22 Feb.
+  assert.equal(earliestMastery(cards, '2026-12-28'), '2027-02-22');
+  assert.equal(earliestMastery([card({ level: 6 })], '2026-12-28'), null);
+  assert.equal(earliestMastery([], '2026-12-28'), null);
 });

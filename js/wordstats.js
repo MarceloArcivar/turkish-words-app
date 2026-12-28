@@ -5,6 +5,7 @@
 // pair to one answer per word, so the screens add up and agree.
 
 import { LEVEL_NEW, LEVEL_MASTERED } from './scheduler.js';
+import { parseTime } from './syncmerge.js';
 
 export const BOXES = [1, 2, 3, 4, 5];
 export const BOX_NEW = 0;
@@ -97,7 +98,7 @@ export function classTotals(words, cardsByWord) {
       tag,
       date: classDate(tag),
       count: members.length,
-      mastered: members.filter(w => boxOf(cardsByWord.get(w.id)) === BOX_DONE).length
+      started: members.filter(w => boxOf(cardsByWord.get(w.id)) !== BOX_NEW).length
     };
   });
 }
@@ -146,4 +147,70 @@ export function estimateMinutes(cardCount) {
 // UTC on both sides, so a clock change can't add or lose a day.
 function daysBetween(from, to) {
   return Math.round((Date.parse(to) - Date.parse(from)) / 86400000);
+}
+
+// Progress splits the boxes in two: 1–2 are still being learnt by recognition,
+// 3–5 are typed from memory, which is what "known" means to the learner.
+export function wordProgress(words, cardsByWord) {
+  const { boxes, done, notMet } = countBoxes(words, cardsByWord);
+  const learning = boxes[1] + boxes[2];
+  const known = boxes[3] + boxes[4] + boxes[5];
+  return { total: words.length, learning, known, mastered: done, notMet, started: learning + known + done };
+}
+
+// "late February" is as precise as a forecast of two months deserves.
+export function monthPart(dateStr) {
+  const day = Number(dateStr.slice(8, 10));
+  if (day <= 10) return 'early';
+  if (day <= 20) return 'mid';
+  return 'late';
+}
+
+// The line under Progress's week. New words only come in while fewer than
+// reviewTarget cards are due (buildSession), so the line says which side of
+// that the learner is on.
+export function reviewHint({ week, notMet, reviewTarget }) {
+  const today = week[0]?.count ?? 0;
+  const parts = [];
+  if (today > 0 && week.every(d => d.count <= today)) parts.push('Today is your heaviest day.');
+  if (notMet > 0) {
+    const waiting = `${notMet} ${notMet === 1 ? 'is' : 'are'} waiting.`;
+    parts.push(
+      today >= reviewTarget
+        ? `Once it's under ${reviewTarget}, new words start coming in again: ${waiting}`
+        : `New words join your next review: ${waiting}`
+    );
+  }
+  return parts.join(' ');
+}
+
+// Words created in [startMs, endMs). The caller works out the local month,
+// which keeps the clock and the time zone out of here.
+export function addedBetween(words, startMs, endMs) {
+  return words.filter(w => {
+    const t = parseTime(w.created_at);
+    return t >= startMs && t < endMs;
+  }).length;
+}
+
+// The streak is kept as 'YYYY-MM-DD:N', the last day studied and the run so
+// far, in the same shape as new_introduced_today.
+function readStreak(raw) {
+  const [date, count] = String(raw || '').split(':');
+  return { date: date || null, count: Number(count) || 0 };
+}
+
+export function bumpStreak(raw, today) {
+  const { date, count } = readStreak(raw);
+  if (date === today) return `${today}:${count}`;
+  return `${today}:${date && daysBetween(date, today) === 1 ? count + 1 : 1}`;
+}
+
+// A streak survives until the end of the day after the last one studied, so
+// it isn't shown as broken in the morning before the day's review.
+export function currentStreak(raw, today) {
+  const { date, count } = readStreak(raw);
+  if (!date) return 0;
+  const gap = daysBetween(date, today);
+  return gap === 0 || gap === 1 ? count : 0;
 }

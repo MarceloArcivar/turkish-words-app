@@ -290,6 +290,37 @@ export function dueForecast(cards, today, days = 14) {
   });
 }
 
+// Progress's week: today plus the next six days. Unlike dueForecast, day 0
+// takes in everything overdue as well, so it matches Today's "N to review" —
+// an overdue card is work for today, not for a day that has passed.
+export function weekForecast(cards, today) {
+  const { due } = dueCounts(cards, today, {});
+  const ahead = dueForecast(cards, today, 7);
+  return ahead.map((count, i) => ({ date: addDays(today, i), count: i === 0 ? due : count }));
+}
+
+// The soonest any card could reach level 6 if every answer from now on were
+// right and every review were done the day it falls due. A level 5 card
+// masters on its next correct answer, so it adds nothing beyond its due date.
+// A card not met yet could be introduced today, which makes it level 1 due
+// tomorrow.
+export function earliestMastery(cards, today) {
+  const remaining = level => {
+    let days = 0;
+    for (let k = level + 1; k <= 5; k++) days += INTERVALS[k];
+    return days;
+  };
+  const dates = cards
+    .filter(c => !c.deleted && c.level >= LEVEL_NEW && c.level <= 5)
+    .map(c => {
+      if (c.level === LEVEL_NEW) return addDays(today, INTERVALS[1] + remaining(1));
+      const from = c.due_at && c.due_at > today ? c.due_at : today;
+      return addDays(from, remaining(c.level));
+    });
+  if (dates.length === 0) return null;
+  return dates.reduce((min, d) => (d < min ? d : min));
+}
+
 // mastered_at is stamped with the same 'YYYY-MM-DD' `today` string
 // applyReview receives, so a plain string-prefix comparison is enough — no
 // date parsing needed.
